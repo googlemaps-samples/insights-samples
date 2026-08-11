@@ -27,10 +27,9 @@ from google.auth.transport import requests as google_auth_requests
 from google.cloud import bigquery, storage
 from google.genai import types
 from google.oauth2 import id_token
-from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 import numpy as np
 from PIL import Image, ImageDraw
-import uvicorn
 
 DEFAULT_MODEL = "gemini-4-hydrogen"
 ALLOWED_MODELS = frozenset(
@@ -253,6 +252,38 @@ def _get_bq_client() -> bigquery.Client:
     return bigquery.Client(project=explicit_project or None)
 
 
+def resolve_dataset(dataset_ref: str, default_project: str) -> tuple[str, str]:
+    """Resolves dataset reference to project and dataset IDs.
+    
+    Handles:
+      - "dataset_id" -> (default_project, "dataset_id")
+      - "project_id.dataset_id" -> ("project_id", "dataset_id")
+      - "project_id:dataset_id" -> ("project_id", "dataset_id")
+    """
+    if "." in dataset_ref:
+        project_id, dataset_id = dataset_ref.split(".", 1)
+        return project_id, dataset_id
+    elif ":" in dataset_ref:
+        project_id, dataset_id = dataset_ref.split(":", 1)
+        return project_id, dataset_id
+    return default_project, dataset_ref
+
+def resolve_dataset(dataset_ref: str, default_project: str) -> tuple[str, str]:
+    """Resolves dataset reference to project and dataset IDs.
+    
+    Handles:
+      - "dataset_id" -> (default_project, "dataset_id")
+      - "project_id.dataset_id" -> ("project_id", "dataset_id")
+      - "project_id:dataset_id" -> ("project_id", "dataset_id")
+    """
+    if "." in dataset_ref:
+        project_id, dataset_id = dataset_ref.split(".", 1)
+        return project_id, dataset_id
+    elif ":" in dataset_ref:
+        project_id, dataset_id = dataset_ref.split(":", 1)
+        return project_id, dataset_id
+    return default_project, dataset_ref
+
 # --- MCP Tools ---
 
 
@@ -268,7 +299,7 @@ def list_assets(
     """List assets in an allowlisted dataset, filtered by asset class or geographic proximity."""
     try:
         client_bq = _get_bq_client()
-        project_id, clean_ds = validate_project_and_dataset(client_bq.project, dataset_id)
+        project_id, clean_ds, dataset_id = resolve_dataset(dataset_id, validate_project_and_dataset(client_bq.project, dataset_id))
         safe_limit = max(1, min(int(limit), MAX_ASSET_LIMIT))
         safe_radius = float(radius_meters)
         if safe_radius <= 0 or safe_radius > MAX_RADIUS_METERS:

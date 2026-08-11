@@ -59,6 +59,14 @@ Then point your `mcp_config.json` at the local authenticated proxy:
 }
 ```
 
+Your service url (after deployment) can be retrieved using:
+
+```
+gcloud run services describe streetview-imagery-insights-mcp \
+  --project "${PROJECT_ID}" \
+  --region "${REGION}"
+```
+
 ### Option B: Local `stdio` Transport
 ```bash
 pip install -r requirements.txt
