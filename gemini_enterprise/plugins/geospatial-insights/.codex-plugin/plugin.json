@@ -1,7 +1,7 @@
 {
   "name": "geospatial-insights",
   "version": "2026.12.09",
-  "description": "Connect Google Maps Platform Geospatial Analytics datasets to Gemini Enterprise across BigQuery Connectors, Agent Engine (ADK), A2UI v0.9 split-screen Canvas apps, and Native MCP Apps (SEP-1865).",
+  "description": "Connect Google Maps Platform Geospatial Analytics datasets to Gemini Enterprise across BigQuery Connectors, Agent Engine (ADK), A2UI v0.9 split-screen Canvas apps, and Embedded MCP Apps (SEP-1865).",
   "author": {
     "name": "Google Maps Platform",
     "url": "https://mapsplatform.google.com/maps-products/geospatial-analytics"
