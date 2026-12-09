@@ -21,6 +21,7 @@ READONLY_BQ_ACTIONS = {
     "search_catalog",
 }
 FORBIDDEN_COLORS = {"#ffffff", "#f8f9fa", "#1f1f1f", "#e8f0fe", "white", "#000000"}
+VALID_USAGE_HINTS = {"h1", "h2", "h3", "h4", "h5", "caption", "body"}
 A2UI_V09_EXTENSION = "https://a2ui.org/a2a-extension/a2ui/v0.9"
 REASONING_ENGINE_RE = re.compile(
     r"^projects/[^/]+/locations/[^/]+/reasoningEngines/[^/]+$"
@@ -151,6 +152,11 @@ def validate_a2ui_payload(payload: Any) -> List[str]:
             udm = msg["updateDataModel"]
             if udm.get("path"):
                 updated_data_paths.add(udm["path"])
+            val = udm.get("value")
+            if isinstance(val, dict) and ("$schema" in val or "mark" in val) and "background" in val:
+                errors.append(
+                    f"Vega-Lite spec in updateDataModel ({udm.get('path')!r}) must omit hardcoded background."
+                )
 
         if "updateComponents" in msg:
             uc = msg["updateComponents"]
@@ -192,6 +198,13 @@ def validate_a2ui_payload(payload: Any) -> List[str]:
                     errors.append(
                         "GoogleMap must omit 'routes' to avoid blank 3D map renders."
                     )
+
+                if ctype == "MaterialText" and "usageHint" in c:
+                    hint = c.get("usageHint")
+                    if hint not in VALID_USAGE_HINTS:
+                        errors.append(
+                            f"MaterialText {c.get('id')!r} has invalid usageHint {hint!r}."
+                        )
 
                 if ctype == "VegaChart":
                     spec = c.get("spec")

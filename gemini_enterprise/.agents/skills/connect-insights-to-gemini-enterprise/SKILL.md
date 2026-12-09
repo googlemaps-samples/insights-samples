@@ -41,12 +41,14 @@ Pick the lightest pattern that satisfies the data access, launch-stage, and visu
 Run commands from the skill directory (or set `SKILL_DIR` from repository root). `--pattern 1` generates `bigquery_connector.json`, `geospatial-insights-bigquery/SKILL.md`, and `README_PATTERN1.txt`:
 
 ```bash
-python3 scripts/generate_ge_scaffold.py \
+SKILL_DIR="gemini_enterprise/plugins/geospatial-insights/skills/connect-insights-to-gemini-enterprise"
+
+python3 "${SKILL_DIR}/scripts/generate_ge_scaffold.py" \
   --pattern 1 --project "{PROJECT_ID}" --project-number "{PROJECT_NUMBER}" \
   --engine-id "{ENGINE_ID}" --collection-id "{COLLECTION_ID}" --out-dir /tmp/ge_pattern1
 
-python3 scripts/validate_ge_integration.py --check-connector /tmp/ge_pattern1/bigquery_connector.json
-python3 scripts/validate_ge_integration.py --check-sql-skill /tmp/ge_pattern1/geospatial-insights-bigquery/SKILL.md
+python3 "${SKILL_DIR}/scripts/validate_ge_integration.py" --check-connector /tmp/ge_pattern1/bigquery_connector.json
+python3 "${SKILL_DIR}/scripts/validate_ge_integration.py" --check-sql-skill /tmp/ge_pattern1/geospatial-insights-bigquery/SKILL.md
 ```
 
 Also validate Pattern 2 registrations (`--check-adk-registration`), Pattern 3 A2A cards & A2UI payloads (`--check-agent-card`, `--check-a2ui`), and Pattern 4 MCP App manifests (`--check-mcp-manifest`) before deploying.

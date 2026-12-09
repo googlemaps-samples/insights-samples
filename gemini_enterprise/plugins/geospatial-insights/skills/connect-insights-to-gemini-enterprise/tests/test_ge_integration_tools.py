@@ -61,10 +61,12 @@ class TestScaffoldsAndValidators(unittest.TestCase):
             project_number="99887766",
             engine_id="eng-123",
             region="europe-west4",
+            ge_location="eu",
         )
         reg = json.loads(files["adk_agent_registration.json"])
         self.assertEqual(validator.validate_adk_registration(reg), [])
         self.assertIn("europe-west4", reg["adkAgentDefinition"]["provisionedReasoningEngine"]["reasoningEngine"])
+        self.assertIn("eu-discoveryengine.googleapis.com", files["README_PATTERN2.txt"])
         self.assertNotIn("toolSettings", reg["adkAgentDefinition"])
         self.assertNotIn("authorizationConfig", reg)
 
@@ -103,14 +105,36 @@ class TestScaffoldsAndValidators(unittest.TestCase):
                 {
                     "kind": "data",
                     "metadata": {"mimeType": "application/json+a2ui"},
-                    "data": {"updateComponents": {"surfaceId": "s", "components": [{"id": "g", "component": "GoogleMap", "routes": []}]}},
-                }
+                    "data": {
+                        "updateComponents": {
+                            "surfaceId": "s",
+                            "components": [
+                                {"id": "g", "component": "GoogleMap", "routes": []},
+                                {"id": "t", "component": "MaterialText", "usageHint": "giantTitle"},
+                            ],
+                        }
+                    },
+                },
+                {
+                    "kind": "data",
+                    "metadata": {"mimeType": "application/json+a2ui"},
+                    "data": {
+                        "version": "v0.9",
+                        "updateDataModel": {
+                            "surfaceId": "s",
+                            "path": "/charts/spec",
+                            "value": {"$schema": "https://vega.github.io/schema/vega-lite/v5.json", "background": "#FFFFFF"},
+                        },
+                    },
+                },
             ]
         }
         errs = validator.validate_a2ui_payload(bad_a2ui)
         self.assertTrue(any("v0.9" in e for e in errs))
         self.assertTrue(any("createSurface" in e for e in errs))
         self.assertTrue(any("routes" in e for e in errs))
+        self.assertTrue(any("usageHint" in e for e in errs))
+        self.assertTrue(any("background" in e for e in errs))
 
     def test_cli_generation_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

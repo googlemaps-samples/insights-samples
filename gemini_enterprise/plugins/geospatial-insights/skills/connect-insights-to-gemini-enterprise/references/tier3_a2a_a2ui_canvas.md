@@ -27,16 +27,29 @@ gcloud run services add-iam-policy-binding geospatial-studio --region us-central
 Always emit A2UI `v0.9` envelopes with `"version": "v0.9"` (`createSurface` **first**, then `updateComponents`, then `updateDataModel`), wrapped inside an A2A `DataPart` (`metadata.mimeType = "application/json+a2ui"`) paired with a non-empty `TextPart`:
 
 ```python
-from a2a.types import DataPart, TextPart
+from a2a.server.agent_execution import AgentExecutor
+from a2a.server.apps import A2AStarletteApplication
+from a2a.server.request_handlers import DefaultRequestHandler
+from a2a.server.tasks import InMemoryTaskStore
+from a2a.types import DataPart, Message, Role, TaskState, TaskStatus, TaskStatusUpdateEvent, TextPart
 
 CATALOG = "https://www.gstatic.com/vertexaisearch/a2ui/v0_9/gemini_enterprise_composite_catalog.json"
-a2ui_messages = [
-    {"version": "v0.9", "createSurface": {"surfaceId": "geospatial_studio", "catalogId": CATALOG}},
-    {"version": "v0.9", "updateComponents": {"surfaceId": "geospatial_studio", "components": [...]}},
-    {"version": "v0.9", "updateDataModel": {"surfaceId": "geospatial_studio", "path": "/charts/corridorSpec", "value": {...}}},
-]
-parts = [DataPart(data=msg, metadata={"mimeType": "application/json+a2ui"}) for msg in a2ui_messages]
-parts.append(TextPart(text="Opened the interactive Corridor Studio map and chart."))
+
+class StudioExecutor(AgentExecutor):
+    async def execute(self, context, event_queue):
+        a2ui_messages = [
+            {"version": "v0.9", "createSurface": {"surfaceId": "geospatial_studio", "catalogId": CATALOG}},
+            {"version": "v0.9", "updateComponents": {"surfaceId": "geospatial_studio", "components": [...]}},
+            {"version": "v0.9", "updateDataModel": {"surfaceId": "geospatial_studio", "path": "/charts/corridorSpec", "value": {...}}},
+        ]
+        parts = [DataPart(data=msg, metadata={"mimeType": "application/json+a2ui"}) for msg in a2ui_messages]
+        parts.append(TextPart(text="Opened the interactive Corridor Studio map and chart."))
+        await event_queue.enqueue_event(TaskStatusUpdateEvent(
+            task_id=context.task_id, context_id=context.context_id, final=True,
+            status=TaskStatus(state=TaskState.completed, message=Message(role=Role.agent, parts=parts, message_id="msg-1")),
+        ))
+
+# Wire with A2AStarletteApplication(agent_card=card, http_handler=DefaultRequestHandler(StudioExecutor(), InMemoryTaskStore())).build()
 # Rotate taskId per terminal completed turn and enable X-A2A-Extensions headers on SSE responses.
 ```
 

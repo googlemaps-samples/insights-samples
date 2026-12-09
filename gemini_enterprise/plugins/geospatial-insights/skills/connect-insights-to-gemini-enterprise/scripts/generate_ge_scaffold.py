@@ -60,7 +60,7 @@ description: >-
 
 When querying Geospatial Analytics tables in project `{project}`:
 
-1. **Read-Only Queries Only:** Only call `execute_sql_readonly` / read-only tools. Never emit DDL (`CREATE`, `DROP`, `ALTER`) or DML (`INSERT`, `UPDATE`, `DELETE`, `MERGE`).
+1. **Read-Only Queries Only:** Run only read-only `SELECT` queries via the connector's enabled read-only actions (`execute_sql`, `list_dataset_ids`, `get_table_info`, etc.). Never emit DDL (`CREATE`, `DROP`, `ALTER`) or DML (`INSERT`, `UPDATE`, `DELETE`, `MERGE`).
 2. **Always Qualify Tables & Prune:** Always use `` `{project}.<dataset>.<table>` `` and filter with `ST_DWITHIN`, `ST_INTERSECTS`, or date/timestamp partitions. Never run unpartitioned `SELECT *`.
 3. **Places Insights (`places_insights___us`, `places_insights___gb`, `places_insights___sample`):**
    - Use `SELECT WITH AGGREGATION_THRESHOLD` on `places` and `places_historical`.
@@ -128,6 +128,7 @@ def build_tier2_files(
     project_number: str,
     engine_id: str,
     region: str = "us-central1",
+    ge_location: str = "global",
 ) -> Dict[str, str]:
     """Generate Pattern 2 ADK Agent Engine registration JSON and deployment README."""
     reg = {
@@ -148,22 +149,28 @@ def build_tier2_files(
         },
     }
 
+    base_url = (
+        f"https://{ge_location}-discoveryengine.googleapis.com"
+        if ge_location in ("us", "eu")
+        else "https://discoveryengine.googleapis.com"
+    )
     readme = f"""Pattern 2 — Multimodal ADK Agent on Agent Engine
 ================================================
-Project:    {project} ({project_number})
-Vertex Reg: {region}
-Engine ID:  {engine_id}
+Project:     {project} ({project_number})
+Vertex Reg:  {region}
+GE Location: {ge_location} ({base_url})
+Engine ID:   {engine_id}
 
 1) Deploy your AdkApp subclass to Agent Engine using gemini-4-hydrogen (fallback: gemini-3.5-flash)
    at location="global", then copy {{REASONING_ENGINE_ID}} into adk_agent_registration.json.
 
-2) Register on Gemini Enterprise (replace discoveryengine host/location if US or EU app):
+2) Register on Gemini Enterprise:
 TOKEN="$(gcloud auth application-default print-access-token)"
 curl -sS -X POST \\
   -H "Authorization: Bearer ${{TOKEN}}" \\
   -H "Content-Type: application/json" \\
   -H "X-Goog-User-Project: {project}" \\
-  "https://discoveryengine.googleapis.com/v1alpha/projects/{project}/locations/global/collections/default_collection/engines/{engine_id}/assistants/default_assistant/agents" \\
+  "{base_url}/v1alpha/projects/{project}/locations/{ge_location}/collections/default_collection/engines/{engine_id}/assistants/default_assistant/agents" \\
   -d @adk_agent_registration.json
 
 3) Launch directly via /r/agent/{{AGENT_ID}}/session/- from the returned "name" field.
@@ -366,6 +373,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--engine-id", default="my-ge-engine")
     parser.add_argument("--collection-id", default=None)
     parser.add_argument("--region", default="us-central1")
+    parser.add_argument("--ge-location", default="global", choices=["global", "us", "eu"])
     parser.add_argument(
         "--cloud-run-url",
         default="https://geospatial-studio-123456789012.us-central1.run.app",
@@ -385,6 +393,7 @@ def main() -> int:
             collection_id=cid,
             project_number=args.project_number,
             engine_id=args.engine_id,
+            region_location=args.ge_location,
         )
     elif args.pattern == 2:
         files = build_tier2_files(
@@ -392,6 +401,7 @@ def main() -> int:
             project_number=args.project_number,
             engine_id=args.engine_id,
             region=args.region,
+            ge_location=args.ge_location,
         )
     elif args.pattern == 3:
         files = build_tier3_files(cloud_run_url=args.cloud_run_url)
