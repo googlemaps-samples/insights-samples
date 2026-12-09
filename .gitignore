@@ -18,11 +18,12 @@ $RECYCLE.BIN/
 .Trash-*
 
 # --- Python ---
-# Compiled bytecode
+# Compiled bytecode & test caches
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
+.pytest_cache/
 
 # Virtual Environments
 venv/
