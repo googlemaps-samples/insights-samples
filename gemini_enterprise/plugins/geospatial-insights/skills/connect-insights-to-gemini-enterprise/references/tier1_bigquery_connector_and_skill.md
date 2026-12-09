@@ -39,9 +39,9 @@ Generate `bigquery_connector.json` (restricting `enabledActions` strictly to the
 COLLECTION_ID="my_geospatial_bq_connector"
 ENGINE_ID="your-ge-engine-id"
 
-python3 scripts/generate_ge_scaffold.py \
+python3 "${SKILL_DIR}/scripts/generate_ge_scaffold.py" \
   --pattern 1 --project "${PROJECT_ID}" --project-number "${PROJECT_NUMBER}" \
-  --engine-id "${ENGINE_ID}" --collection-id "${COLLECTION_ID}" --out-dir /tmp/ge_pattern1
+  --engine-id "{ENGINE_ID}" --collection-id "${COLLECTION_ID}" --out-dir /tmp/ge_pattern1
 ```
 
 Create the connector from the generated JSON payload (`FEDERATED` + `ACTIONS` modes) and poll until `state == "ACTIVE"` and `actionState == "ACTIVE"`:
@@ -92,7 +92,7 @@ Upload `/tmp/ge_pattern1/geospatial-insights-bigquery/SKILL.md` into Gemini Ente
 
 1. Zip or select `/tmp/ge_pattern1/geospatial-insights-bigquery/SKILL.md` and upload it in **Gemini Enterprise -> Settings / Agent Garden -> Skills** (or **Prompt box -> Skills / Add skill** where enabled on your tenant; if Skills UI is unavailable, paste the Markdown rules into your Custom Agent or workspace instructions).
 2. Enforced SQL invariants in the generated `SKILL.md`:
-   * **Global SQL safety:** Run only read-only `SELECT` queries via the connector's enabled read-only actions (`execute_sql`, `list_dataset_ids`, `get_table_info`, etc.) with fully qualified `` `{PROJECT_ID}.{DATASET}.{TABLE}` `` names and spatial/date predicates (`ST_DWITHIN`, `ST_INTERSECTS`). Never emit DML or DDL, and never run unpartitioned `SELECT *`.
+   * **Global SQL safety:** Always run read-only `SELECT` queries via `execute_sql_readonly` (alongside the read-only actions declared in `bapConfig.enabledActions`) with fully qualified `` `{PROJECT_ID}.{DATASET}.{TABLE}` `` names and spatial/date predicates (`ST_DWITHIN`, `ST_INTERSECTS`). Never emit DML or DDL, and never run unpartitioned `SELECT *`.
    * **Places Insights (`places_insights___{region}`):** Include `SELECT WITH AGGREGATION_THRESHOLD` on `places` and `places_historical`, and omit it when calling `PLACES_COUNT*` TVFs (`PLACES_COUNT_V2`, `PLACES_COUNT_CHANGE`, `PLACES_COUNT_PER_GEO`, `PLACES_COUNT_PER_H3`, `PLACES_COUNT_PER_TYPE_V2`).
    * **Roads Management Insights (`{RMI_DATASET}`):** Discover your subscribed dataset name via `bq ls`, always filter `recent_roads_data` and `historical_travel_time` on `record_time` with `duration_in_seconds IS NOT NULL`, and compute delay via `duration_in_seconds - static_duration_in_seconds`.
    * **Street View Insights (`imagery_insights*`):** Query `*_latest` views (`cropped_observations_latest`, `full_frame_observations_latest`, `pano_observations_latest`); note `pano_id` exists on `full_frame_observations_latest` and `pano_observations_latest` (not `cropped_observations_latest`); join any enabled **Street View Insights LiDAR add-on** metadata via `capture_id` / `observation_id`; and never output raw `gs://` URIs.

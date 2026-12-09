@@ -12,16 +12,28 @@ from typing import Any, Dict, Iterable, List
 MAX_DATAPART_BYTES = 262_144
 MAX_CARD_TITLE_LEN = 20
 READONLY_BQ_ACTIONS = {
-    "list_dataset_ids",
+    "execute_sql_readonly",
     "get_dataset_info",
-    "list_table_ids",
-    "get_table_info",
-    "execute_sql",
+    "get_job",
     "get_query_results",
-    "search_catalog",
+    "get_table_info",
+    "list_dataset_ids",
+    "list_table_ids",
 }
 FORBIDDEN_COLORS = {"#ffffff", "#f8f9fa", "#1f1f1f", "#e8f0fe", "white", "#000000"}
-VALID_USAGE_HINTS = {"h1", "h2", "h3", "h4", "h5", "caption", "body"}
+VALID_USAGE_HINTS = {
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "subtitle1",
+    "subtitle2",
+    "body1",
+    "body2",
+    "caption",
+    "body",
+}
 A2UI_V09_EXTENSION = "https://a2ui.org/a2a-extension/a2ui/v0.9"
 REASONING_ENGINE_RE = re.compile(
     r"^projects/[^/]+/locations/[^/]+/reasoningEngines/[^/]+$"
@@ -40,7 +52,7 @@ def _walk_strings(obj: Any) -> Iterable[str]:
 
 
 def validate_connector(data: Dict[str, Any]) -> List[str]:
-    """Validate bigquery_mcp or custom_mcp Discovery Engine connector payloads."""
+    """Validate bigquery_mcp v2 or custom_mcp v1 Discovery Engine connector payloads."""
     errors: List[str] = []
     dc = data.get("dataConnector", {})
     source = dc.get("dataSource")
@@ -49,24 +61,40 @@ def validate_connector(data: Dict[str, Any]) -> List[str]:
         return errors
 
     if any("gs://" in s for s in _walk_strings(data)):
-        errors.append("Raw gs:// URI found inside connector configuration.")
+        errors.append("Zero-URI violation: raw gs:// URI found inside connector configuration.")
+
+    entity_names = {
+        e.get("entityName") for e in dc.get("entities", []) if isinstance(e, dict)
+    }
 
     if source == "bigquery_mcp":
-        actions = (
-            dc.get("actionConfig", {})
-            .get("actionParams", {})
-            .get("enabledActions", [])
+        if "table" not in entity_names:
+            errors.append("bigquery_mcp connector must declare entityName 'table' in entities.")
+        bap_actions = dc.get("bapConfig", {}).get("enabledActions", [])
+        legacy_actions = (
+            dc.get("actionConfig", {}).get("actionParams", {}).get("enabledActions", [])
         )
-        if not actions:
-            errors.append("bigquery_mcp connector must explicitly restrict enabledActions.")
+        actions = bap_actions or legacy_actions
+        if not bap_actions:
+            errors.append("bigquery_mcp v2 must declare enabledActions inside dataConnector.bapConfig.")
         unsafe = [a for a in actions if a not in READONLY_BQ_ACTIONS]
         if unsafe:
-            errors.append(f"Unsafe or write BigQuery actions enabled: {unsafe}")
+            errors.append(f"Unsafe or non-readonly BigQuery actions enabled: {unsafe}")
+        billing_proj = (
+            dc.get("actionConfig", {}).get("actionParams", {}).get("billing_project_id", "")
+        )
+        if not billing_proj:
+            errors.append("bigquery_mcp must specify actionConfig.actionParams.billing_project_id.")
     else:
+        if "mcp_data" not in entity_names:
+            errors.append("custom_mcp connector must declare entityName 'mcp_data' in entities.")
         action_cfg = dc.get("actionConfig", {})
         if "actionParams" not in action_cfg:
             errors.append("custom_mcp must nest actionParams inside actionConfig.")
-        uri = action_cfg.get("actionParams", {}).get("instance_uri", "")
+        ap = action_cfg.get("actionParams", {})
+        if "spec_type" in ap:
+            errors.append("custom_mcp actionParams must not inject non-standard 'spec_type'.")
+        uri = ap.get("instance_uri", "")
         if not uri.startswith("https://"):
             errors.append(f"custom_mcp instance_uri must use https:// (got {uri!r}).")
 
@@ -77,8 +105,8 @@ def validate_sql_skill(text: str) -> List[str]:
     """Validate companion BigQuery SQL SKILL.md rules for read-only & ToS safety."""
     errors: List[str] = []
     lower = text.lower()
-    if "execute_sql_readonly" not in text and "read-only" not in lower:
-        errors.append("SQL skill must mandate read-only SQL execution.")
+    if "execute_sql_readonly" not in text:
+        errors.append("SQL skill must mandate read-only execution via execute_sql_readonly.")
     if "aggregation_threshold" not in lower:
         errors.append("SQL skill must document WITH AGGREGATION_THRESHOLD for Places.")
     if "st_dwithin" not in lower and "st_intersects" not in lower:
@@ -121,7 +149,7 @@ def _extract_a2ui_messages(payload: Any) -> tuple[List[Dict[str, Any]], List[str
 
 
 def validate_a2ui_payload(payload: Any) -> List[str]:
-    """Validate A2UI v0.9 sequence, Canvas nesting, GoogleMap, VegaChart, and CSP/color rules."""
+    """Validate A2UI v0.9 sequence, Canvas nesting, GoogleMap, VegaChart, and Zero-URI rules."""
     messages, errors = _extract_a2ui_messages(payload)
     if not messages:
         errors.append("Empty A2UI payload.")
@@ -135,11 +163,17 @@ def validate_a2ui_payload(payload: Any) -> List[str]:
         if not isinstance(msg, dict):
             errors.append(f"A2UI message {idx} must be a dict.")
             continue
+        if any("gs://" in s for s in _walk_strings(msg)):
+            errors.append(f"Zero-URI violation in message {idx}: raw gs:// URI exposed.")
+
+        is_a2ui_envelope = any(
+            k in msg for k in ("version", "createSurface", "updateComponents", "updateDataModel")
+        )
+        if not is_a2ui_envelope:
+            continue
+
         if msg.get("version") != "v0.9":
             errors.append(f"A2UI message {idx} must declare version == 'v0.9'.")
-
-        if any("gs://" in s for s in _walk_strings(msg)):
-            errors.append(f"A2UI message {idx} exposes raw gs:// URI.")
 
         if "createSurface" in msg:
             sid = msg["createSurface"].get("surfaceId")
@@ -239,8 +273,8 @@ def validate_agent_card(card: Dict[str, Any]) -> List[str]:
     """Validate Pattern 3 A2A Agent Card for Gemini Enterprise discovery and A2UI v0.9."""
     errors: List[str] = []
     if any("gs://" in s for s in _walk_strings(card)):
-        errors.append("Agent Card must not contain gs:// URIs.")
-    for field in ("name", "description", "version"):
+        errors.append("Zero-URI violation: Agent Card must not contain gs:// URIs.")
+    for field in ("name", "description", "version", "protocolVersion"):
         if not card.get(field):
             errors.append(f"Agent Card missing required field {field!r}.")
     url = card.get("url", "")
@@ -266,7 +300,7 @@ def validate_adk_registration(reg: Dict[str, Any]) -> List[str]:
     """Validate Pattern 2 Discovery Engine ADK registration JSON."""
     errors: List[str] = []
     if any("gs://" in s for s in _walk_strings(reg)):
-        errors.append("ADK registration must not contain gs:// URIs.")
+        errors.append("Zero-URI violation: ADK registration must not contain gs:// URIs.")
     for field in ("displayName", "description"):
         if not reg.get(field):
             errors.append(f"ADK registration missing {field!r}.")
@@ -291,24 +325,38 @@ def validate_adk_registration(reg: Dict[str, Any]) -> List[str]:
 
 
 def validate_mcp_manifest(manifest: Dict[str, Any]) -> List[str]:
-    """Validate Pattern 4 SEP-1865 MCP App manifest and WebGL/Maps CSP."""
+    """Validate Pattern 4 SEP-1865 MCP tools/resources manifest and WebGL/Maps CSP."""
     errors: List[str] = []
     if any("gs://" in s for s in _walk_strings(manifest)):
-        errors.append("MCP manifest must not expose gs:// URIs.")
-    if manifest.get("mimeType") != "text/html;profile=mcp-app":
-        errors.append("MCP manifest mimeType must be 'text/html;profile=mcp-app'.")
-    csp = manifest.get("csp", {})
-    res_domains = set(csp.get("resourceDomains", []))
-    for required in ("blob:", "https://*.googleapis.com", "https://*.gstatic.com"):
-        if required not in res_domains:
-            errors.append(f"MCP CSP resourceDomains missing {required!r}.")
-    for tool in manifest.get("tools", []):
+        errors.append("Zero-URI violation: MCP manifest must not expose gs:// URIs.")
+
+    tools = manifest.get("tools", [])
+    for tool in tools:
         meta = tool.get("_meta", {})
         if "csp" in tool or "csp" in meta.get("ui", {}):
-            errors.append(f"Tool {tool.get('name')!r} must not declare csp (belongs on resources/read).")
+            errors.append(
+                f"Tool {tool.get('name')!r} in tools/list must not declare csp "
+                "(CSP belongs strictly on resources/read)."
+            )
         ann = tool.get("annotations", {})
         if ann.get("destructiveHint") is True:
             errors.append(f"Tool {tool.get('name')!r} cannot enable destructiveHint=True.")
+
+    res_items = manifest.get("resources") or manifest.get("contents") or []
+    if not res_items:
+        errors.append("MCP manifest must declare UI resources with mimeType and _meta.ui.csp.")
+    for idx, res in enumerate(res_items):
+        if res.get("mimeType") != "text/html;profile=mcp-app":
+            errors.append(
+                f"Resource[{idx}] mimeType must be 'text/html;profile=mcp-app'."
+            )
+        csp = res.get("_meta", {}).get("ui", {}).get("csp", {})
+        res_domains = set(csp.get("resourceDomains", []))
+        for required in ("blob:", "https://*.googleapis.com", "https://*.gstatic.com"):
+            if required not in res_domains:
+                errors.append(
+                    f"Resource[{idx}] _meta.ui.csp.resourceDomains missing {required!r}."
+                )
     return errors
 
 

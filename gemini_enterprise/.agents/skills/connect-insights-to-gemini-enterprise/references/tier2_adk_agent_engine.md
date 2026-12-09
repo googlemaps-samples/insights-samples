@@ -46,8 +46,8 @@ from google.genai import types
 from vertexai import agent_engines
 from vertexai.preview.reasoning_engines import AdkApp
 
-os.environ.setdefault("GOOGLE_CLOUD_PROJECT", "{PROJECT_ID}")
-os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
+os.environ["GOOGLE_CLOUD_PROJECT"] = "{PROJECT_ID}"
+os.environ["GOOGLE_CLOUD_LOCATION"] = "global"
 
 root_agent = LlmAgent(
     name="geospatial_insights_agent",

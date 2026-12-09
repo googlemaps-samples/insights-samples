@@ -43,6 +43,8 @@ async def mcp_rpc(req: Request):
     method, rpc_id, params = body.get("method"), body.get("id"), body.get("params") or {}
     if method == "initialize":
         result = {"protocolVersion": "2025-03-26", "capabilities": {"tools": {}, "resources": {}, "experimental": {"io.modelcontextprotocol/ui": {}}}, "serverInfo": {"name": "geospatial-studio", "version": "1.0.0"}}
+    elif method and method.startswith("notifications/"):
+        return {}
     elif method == "ping":
         result = {}
     elif method == "tools/list":
@@ -81,9 +83,9 @@ Gemini Enterprise renders `STUDIO_HTML` inside its sandbox host iframe (`AppBrid
     if (msg.id === 1 && msg.result) {
       notify("ui/notifications/initialized");
       send("ui/request-display-mode", { mode: "pip" });
-    } else if (msg.method === "ui/notifications/tool-result" && msg.params?.structuredContent?.job_id) {
-      // Poll background tool on an interval until status === "complete"
-      send("tools/call", { name: "get_job_status", arguments: { job_id: msg.params.structuredContent.job_id } });
+    } else if (msg.method === "ui/notifications/tool-result" && msg.params?.structuredContent?.status === "running" && msg.params?.structuredContent?.job_id) {
+      // Poll async job on an interval while status remains "running"
+      setTimeout(() => send("tools/call", { name: "get_job_status", arguments: { job_id: msg.params.structuredContent.job_id } }), 1500);
     }
   });
   send("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "geospatial-studio", version: "1.0.0" } });
@@ -118,6 +120,10 @@ curl -sS -H "Authorization: Bearer ${TOKEN}" \
   "https://discoveryengine.googleapis.com/v1alpha/projects/{PROJECT_ID}/locations/global/collections/${COLLECTION_ID}/dataConnector"
 
 # Read existing dataStoreIds on {ENGINE_ID} first so PATCH merges rather than overwrites:
+curl -sS -H "Authorization: Bearer ${TOKEN}" \
+  -H "X-Goog-User-Project: {PROJECT_ID}" \
+  "https://discoveryengine.googleapis.com/v1alpha/projects/{PROJECT_ID}/locations/global/collections/default_collection/engines/{ENGINE_ID}"
+
 curl -sS -X PATCH \
   -H "Authorization: Bearer ${TOKEN}" \
   -H "Content-Type: application/json" \

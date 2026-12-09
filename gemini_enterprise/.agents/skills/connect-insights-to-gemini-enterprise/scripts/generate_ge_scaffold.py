@@ -21,29 +21,40 @@ def build_tier1_files(
     engine_id: str = "my-ge-engine",
     region_location: str = "global",
 ) -> Dict[str, str]:
-    """Generate Pattern 1 read-only BigQuery connector, companion SQL skill, and README."""
+    """Generate Pattern 1 read-only BigQuery connector (v2), companion SQL skill, and README."""
     connector = {
         "collectionId": collection_id,
         "collectionDisplayName": "Google Maps Geospatial Insights (BigQuery)",
         "dataConnector": {
             "dataSource": "bigquery_mcp",
             "dataSourceVersion": 2,
+            "refreshInterval": "86400s",
+            "autoRunDisabled": True,
+            "entities": [{"entityName": "table"}],
             "connectorModes": ["FEDERATED", "ACTIONS"],
-            "params": {"project_id": project},
+            "params": {
+                "auth_type": "AUTHORIZATION_TYPE_UNDEFINED",
+                "unused_auth_param": "unused",
+            },
             "actionConfig": {
                 "isActionConfigured": True,
-                "createBapConnection": False,
+                "createBapConnection": True,
                 "actionParams": {
-                    "enabledActions": [
-                        "list_dataset_ids",
-                        "get_dataset_info",
-                        "list_table_ids",
-                        "get_table_info",
-                        "execute_sql",
-                        "get_query_results",
-                        "search_catalog",
-                    ]
+                    "auth_type": "OAUTH",
+                    "billing_project_id": project,
                 },
+            },
+            "bapConfig": {
+                "supportedConnectorModes": ["ACTIONS"],
+                "enabledActions": [
+                    "execute_sql_readonly",
+                    "get_dataset_info",
+                    "get_job",
+                    "get_query_results",
+                    "get_table_info",
+                    "list_dataset_ids",
+                    "list_table_ids",
+                ],
             },
         },
     }
@@ -60,9 +71,9 @@ description: >-
 
 When querying Geospatial Analytics tables in project `{project}`:
 
-1. **Read-Only Queries Only:** Run only read-only `SELECT` queries via the connector's enabled read-only actions (`execute_sql`, `list_dataset_ids`, `get_table_info`, etc.). Never emit DDL (`CREATE`, `DROP`, `ALTER`) or DML (`INSERT`, `UPDATE`, `DELETE`, `MERGE`).
+1. **Read-Only Queries Only:** Always run read-only SQL via `execute_sql_readonly` (alongside read-only metadata actions `list_dataset_ids`, `get_dataset_info`, `list_table_ids`, `get_table_info`, `get_query_results`, `get_job`). Never emit DDL (`CREATE`, `DROP`, `ALTER`) or DML (`INSERT`, `UPDATE`, `DELETE`, `MERGE`).
 2. **Always Qualify Tables & Prune:** Always use `` `{project}.<dataset>.<table>` `` and filter with `ST_DWITHIN`, `ST_INTERSECTS`, or date/timestamp partitions. Never run unpartitioned `SELECT *`.
-3. **Places Insights (`places_insights___us`, `places_insights___gb`, `places_insights___sample`):**
+3. **Places Insights (`places_insights___us`, `places_insights___gb`, `places_insights___us___sample` / table `places_sample`):**
    - Use `SELECT WITH AGGREGATION_THRESHOLD` on `places` and `places_historical`.
    - Omit `SELECT WITH AGGREGATION_THRESHOLD` when calling `PLACES_COUNT*` TVFs (`PLACES_COUNT_V2`, `PLACES_COUNT_CHANGE`, `PLACES_COUNT_PER_GEO`, `PLACES_COUNT_PER_H3`, `PLACES_COUNT_PER_TYPE_V2`).
    - Spatial column on `places` is `point` (`GEOGRAPHY`).
@@ -73,9 +84,9 @@ When querying Geospatial Analytics tables in project `{project}`:
 5. **Street View Insights (`imagery_insights___us`):**
    - Query `*_latest` views (`cropped_observations_latest`, `full_frame_observations_latest`, `pano_observations_latest`).
    - `pano_id` exists on `full_frame_observations_latest` and `pano_observations_latest`, not on `cropped_observations_latest`.
-   - Spatial point is `ST_GEOGPOINT(location.longitude, location.latitude)` with `ST_DWITHIN`.
+   - Spatial point is `ST_GEOGPOINT(location.longitude, location.latitude)` on `cropped_` / `full_frame_observations_latest`, and `ST_GEOGPOINT(capture_location.longitude, capture_location.latitude)` on `pano_observations_latest` (filter with `ST_DWITHIN`).
 6. **Zero-URI Compliance (Maps ToS):**
-   - Never select, construct, or output Cloud Storage (`gs://`) URIs or persistent signed imagery URLs.
+   - Never select, construct, or output raw Cloud Storage (`gs://`) URIs or persistent signed imagery URLs.
 """
 
     base_url = (
@@ -91,6 +102,8 @@ Collection ID:  {collection_id}
 Data Store ID:  {collection_id}_table
 Engine ID:      {engine_id}
 
+Run commands from this output directory (where bigquery_connector.json lives):
+
 1) Create connector (Preview v1alpha; allowlist required):
 TOKEN="$(gcloud auth application-default print-access-token)"
 curl -sS -X POST \\
@@ -100,12 +113,17 @@ curl -sS -X POST \\
   "{base_url}/v1alpha/projects/{project}/locations/{region_location}:setUpDataConnector" \\
   -d @bigquery_connector.json
 
-2) Read existing engine dataStoreIds before merging (never overwrite):
+2) Poll connector status until state == "ACTIVE" and actionState == "ACTIVE":
+curl -sS -H "Authorization: Bearer ${{TOKEN}}" \\
+  -H "X-Goog-User-Project: {project}" \\
+  "{base_url}/v1alpha/projects/{project}/locations/{region_location}/collections/{collection_id}/dataConnector"
+
+3) Read existing engine dataStoreIds before merging (never overwrite):
 curl -sS -H "Authorization: Bearer ${{TOKEN}}" \\
   -H "X-Goog-User-Project: {project}" \\
   "{base_url}/v1alpha/projects/{project}/locations/{region_location}/collections/default_collection/engines/{engine_id}"
 
-3) Merge existing dataStoreIds + "{collection_id}_table" and PATCH:
+4) Merge existing dataStoreIds + "{collection_id}_table" and PATCH:
 curl -sS -X PATCH \\
   -H "Authorization: Bearer ${{TOKEN}}" \\
   -H "Content-Type: application/json" \\
@@ -113,7 +131,7 @@ curl -sS -X PATCH \\
   "{base_url}/v1alpha/projects/{project}/locations/{region_location}/collections/default_collection/engines/{engine_id}?updateMask=dataStoreIds" \\
   -d '{{"dataStoreIds": ["<EXISTING_STORE_ID_IF_ANY>", "{collection_id}_table"]}}'
 
-4) Upload geospatial-insights-bigquery/SKILL.md in Gemini Enterprise -> Settings / Agent Garden -> Skills.
+5) Upload geospatial-insights-bigquery/SKILL.md in Gemini Enterprise -> Settings / Agent Garden -> Skills.
 """
 
     return {
@@ -162,7 +180,7 @@ GE Location: {ge_location} ({base_url})
 Engine ID:   {engine_id}
 
 1) Deploy your AdkApp subclass to Agent Engine using gemini-4-hydrogen (fallback: gemini-3.5-flash)
-   at location="global", then copy {{REASONING_ENGINE_ID}} into adk_agent_registration.json.
+   with GOOGLE_CLOUD_LOCATION="global", then copy {{REASONING_ENGINE_ID}} into adk_agent_registration.json.
 
 2) Register on Gemini Enterprise:
 TOKEN="$(gcloud auth application-default print-access-token)"
@@ -193,6 +211,8 @@ def build_tier3_files(cloud_run_url: str) -> Dict[str, str]:
         ),
         "url": normalized,
         "version": "1.0.0",
+        "protocolVersion": "0.3.0",
+        "preferredTransport": "JSONRPC",
         "defaultInputModes": ["text/plain"],
         "defaultOutputModes": ["text/plain", "application/json+a2ui"],
         "capabilities": {
@@ -316,35 +336,33 @@ def build_tier4_files(
         "collectionDisplayName": "Geospatial Insights Embedded MCP Studio",
         "dataConnector": {
             "dataSource": "custom_mcp",
+            "dataSourceVersion": 1,
+            "autoRunDisabled": True,
+            "entities": [{"entityName": "mcp_data"}],
             "connectorModes": ["ACTIONS"],
             "actionConfig": {
                 "isActionConfigured": True,
                 "createBapConnection": False,
                 "actionParams": {
-                    "instance_uri": mcp_endpoint,
                     "auth_type": "NO_AUTH",
-                    "spec_type": "TOOL",
+                    "instance_uri": mcp_endpoint,
+                    "mcp_server_description": "Interactive Geospatial Analytics MCP App.",
+                    "mcp_server_source": "BYO_MCP",
+                    "tool_list": "open_geospatial_studio get_job_status",
                 },
             },
         },
     }
 
     manifest = {
-        "resourceUri": "ui://geospatial-studio/workspace.html",
-        "mimeType": "text/html;profile=mcp-app",
-        "csp": {
-            "resourceDomains": [
-                "blob:",
-                "https://*.googleapis.com",
-                "https://*.gstatic.com",
-            ],
-            "connectDomains": ["https://*.googleapis.com"],
-            "frameDomains": ["https://www.google.com"],
-        },
         "tools": [
             {
                 "name": "open_geospatial_studio",
-                "description": "Opens interactive 3D/Maps studio",
+                "description": "Opens the interactive Geospatial Analytics workspace.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"location": {"type": "string"}},
+                },
                 "annotations": {"readOnlyHint": True, "destructiveHint": False},
                 "_meta": {
                     "ui": {
@@ -352,6 +370,36 @@ def build_tier4_files(
                         "visibility": ["model", "app"],
                     },
                     "com.google.gemini/isGeminiEnterpriseApp": True,
+                },
+            },
+            {
+                "name": "get_job_status",
+                "description": "Polls an async Geospatial Studio job started by open_geospatial_studio.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {"job_id": {"type": "string"}},
+                    "required": ["job_id"],
+                },
+                "annotations": {"readOnlyHint": True, "destructiveHint": False},
+                "_meta": {"ui": {"visibility": ["app"]}},
+            },
+        ],
+        "resources": [
+            {
+                "uri": "ui://geospatial-studio/workspace.html",
+                "mimeType": "text/html;profile=mcp-app",
+                "_meta": {
+                    "ui": {
+                        "csp": {
+                            "resourceDomains": [
+                                "blob:",
+                                "https://*.googleapis.com",
+                                "https://*.gstatic.com",
+                            ],
+                            "connectDomains": ["https://*.googleapis.com"],
+                            "frameDomains": ["https://www.google.com"],
+                        }
+                    }
                 },
             }
         ],
@@ -367,7 +415,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Scaffold Gemini Enterprise Geospatial Insights integrations."
     )
-    parser.add_argument("--pattern", type=int, required=True, choices=[1, 2, 3, 4])
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--pattern", type=int, choices=[1, 2, 3, 4], help="Integration pattern (1-4).")
+    group.add_argument("--tier", type=int, choices=[1, 2, 3, 4], help="Deprecated alias for --pattern.")
     parser.add_argument("--project", default="your-gcp-project")
     parser.add_argument("--project-number", default="123456789012")
     parser.add_argument("--engine-id", default="my-ge-engine")
@@ -384,9 +434,10 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    pattern = args.pattern or args.tier
     out_dir = Path(args.out_dir)
 
-    if args.pattern == 1:
+    if pattern == 1:
         cid = args.collection_id or "my_geospatial_bq_connector"
         files = build_tier1_files(
             project=args.project,
@@ -395,7 +446,7 @@ def main() -> int:
             engine_id=args.engine_id,
             region_location=args.ge_location,
         )
-    elif args.pattern == 2:
+    elif pattern == 2:
         files = build_tier2_files(
             project=args.project,
             project_number=args.project_number,
@@ -403,7 +454,7 @@ def main() -> int:
             region=args.region,
             ge_location=args.ge_location,
         )
-    elif args.pattern == 3:
+    elif pattern == 3:
         files = build_tier3_files(cloud_run_url=args.cloud_run_url)
     else:
         cid = args.collection_id or "geospatial_mcp_app"
