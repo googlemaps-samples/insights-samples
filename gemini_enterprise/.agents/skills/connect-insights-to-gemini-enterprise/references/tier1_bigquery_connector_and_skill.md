@@ -38,10 +38,11 @@ Generate `bigquery_connector.json` (restricting `enabledActions` strictly to the
 ```bash
 COLLECTION_ID="my_geospatial_bq_connector"
 ENGINE_ID="your-ge-engine-id"
+SKILL_DIR="gemini_enterprise/plugins/geospatial-insights/skills/connect-insights-to-gemini-enterprise"
 
 python3 "${SKILL_DIR}/scripts/generate_ge_scaffold.py" \
   --pattern 1 --project "${PROJECT_ID}" --project-number "${PROJECT_NUMBER}" \
-  --engine-id "{ENGINE_ID}" --collection-id "${COLLECTION_ID}" --out-dir /tmp/ge_pattern1
+  --engine-id "${ENGINE_ID}" --collection-id "${COLLECTION_ID}" --ge-location "${GE_LOCATION}" --out-dir /tmp/ge_pattern1
 ```
 
 Create the connector from the generated JSON payload (`FEDERATED` + `ACTIONS` modes) and poll until `state == "ACTIVE"` and `actionState == "ACTIVE"`:
