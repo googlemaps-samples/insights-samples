@@ -44,7 +44,7 @@ import vertexai
 from google.adk.agents import LlmAgent
 from google.genai import types
 from vertexai import agent_engines
-from vertexai.preview.reasoning_engines import AdkApp
+from vertexai.agent_engines import AdkApp
 
 os.environ["GOOGLE_CLOUD_PROJECT"] = "{PROJECT_ID}"
 os.environ["GOOGLE_CLOUD_LOCATION"] = "global"
@@ -65,7 +65,7 @@ class GeospatialAgentEngine(AdkApp):
 vertexai.init(project="{PROJECT_ID}", location="us-central1", staging_bucket="gs://{STAGING_BUCKET}")
 remote_app = agent_engines.create(
     agent_engine=GeospatialAgentEngine(agent=root_agent),
-    requirements=["google-adk", "google-genai", "google-cloud-aiplatform[agent_engines]"],
+    requirements=["google-adk>=2.15.1", "google-genai", "google-cloud-aiplatform[agent_engines]"],
     service_account="{SUBSCRIBED_SA}@{PROJECT_ID}.iam.gserviceaccount.com",
     display_name="geospatial-insights-adk",
 )

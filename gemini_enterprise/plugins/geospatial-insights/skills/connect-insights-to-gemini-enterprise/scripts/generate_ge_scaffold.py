@@ -83,7 +83,7 @@ When querying Geospatial Analytics tables in project `{project}`:
    - Compute segment delay via `duration_in_seconds - static_duration_in_seconds`.
 5. **Street View Insights (`imagery_insights___us`):**
    - Query `*_latest` views (`cropped_observations_latest`, `full_frame_observations_latest`, `pano_observations_latest`).
-   - `pano_id` exists on `full_frame_observations_latest` and `pano_observations_latest`, not on `cropped_observations_latest`.
+   - `pano_id` (nullable `STRING`) is present on `cropped_observations_latest`, `full_frame_observations_latest`, and `pano_observations_latest`; `COALESCE` with `REGEXP_EXTRACT(observation_id, r'^o1:(.+)_[0-9]+:')` or `observation_id` when NULL.
    - Spatial point is `ST_GEOGPOINT(location.longitude, location.latitude)` on `cropped_` / `full_frame_observations_latest`, and `ST_GEOGPOINT(capture_location.longitude, capture_location.latitude)` on `pano_observations_latest` (filter with `ST_DWITHIN`).
 6. **Zero-URI Compliance (Maps ToS):**
    - Never select, construct, or output raw Cloud Storage (`gs://`) URIs or persistent signed imagery URLs.
@@ -131,7 +131,7 @@ curl -sS -X PATCH \\
   "{base_url}/v1alpha/projects/{project}/locations/{region_location}/collections/default_collection/engines/{engine_id}?updateMask=dataStoreIds" \\
   -d '{{"dataStoreIds": ["<EXISTING_STORE_ID_IF_ANY>", "{collection_id}_table"]}}'
 
-5) Upload geospatial-insights-bigquery/SKILL.md in Gemini Enterprise -> Settings / Agent Garden -> Skills.
+5) Upload geospatial-insights-bigquery/SKILL.md in Gemini Enterprise web app -> navigation menu -> Skills -> Add -> Upload.
 """
 
     return {

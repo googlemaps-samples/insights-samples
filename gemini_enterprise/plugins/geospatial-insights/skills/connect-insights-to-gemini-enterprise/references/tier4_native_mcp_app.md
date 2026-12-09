@@ -75,17 +75,23 @@ Gemini Enterprise renders `STUDIO_HTML` inside its sandbox host iframe (`AppBrid
 
 ```html
 <script>
-  let rpcSeq = 1;
-  const send = (method, params) => window.parent.postMessage({ jsonrpc: "2.0", id: rpcSeq++, method, params }, "*");
+  let rpcSeq = 1, pollReqId = null;
+  const send = (method, params) => {
+    const id = rpcSeq++;
+    window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+    return id;
+  };
   const notify = (method, params = {}) => window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
+  const schedulePoll = (jobId) => setTimeout(() => { pollReqId = send("tools/call", { name: "get_job_status", arguments: { job_id: jobId } }); }, 1500);
   window.addEventListener("message", (ev) => {
     const msg = ev.data || {};
     if (msg.id === 1 && msg.result) {
       notify("ui/notifications/initialized");
       send("ui/request-display-mode", { mode: "pip" });
     } else if (msg.method === "ui/notifications/tool-result" && msg.params?.structuredContent?.status === "running" && msg.params?.structuredContent?.job_id) {
-      // Poll async job on an interval while status remains "running"
-      setTimeout(() => send("tools/call", { name: "get_job_status", arguments: { job_id: msg.params.structuredContent.job_id } }), 1500);
+      schedulePoll(msg.params.structuredContent.job_id);
+    } else if (msg.id && msg.id === pollReqId && msg.result?.structuredContent?.status === "running" && msg.result?.structuredContent?.job_id) {
+      schedulePoll(msg.result.structuredContent.job_id);
     }
   });
   send("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "geospatial-studio", version: "1.0.0" } });

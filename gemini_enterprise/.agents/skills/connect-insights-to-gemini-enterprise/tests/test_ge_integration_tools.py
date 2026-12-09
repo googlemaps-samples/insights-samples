@@ -139,6 +139,8 @@ class TestScaffoldsAndValidators(unittest.TestCase):
         )
         self.assertIn("places_insights___us___sample", files["geospatial-insights-bigquery/SKILL.md"])
         self.assertIn("capture_location.latitude", files["geospatial-insights-bigquery/SKILL.md"])
+        self.assertIn("nullable `STRING`", files["geospatial-insights-bigquery/SKILL.md"])
+        self.assertIn("Skills -> Add -> Upload", files["README_PATTERN1.txt"])
         self.assertIn("/dataConnector", files["README_PATTERN1.txt"])
         self.assertIn("us-discoveryengine.googleapis.com", files["README_PATTERN1.txt"])
 
