@@ -1,6 +1,6 @@
 # Pattern 1: Federated BigQuery Connector + Companion SQL Skill
 
-Expose **Places Insights** (GA), **Roads Management Insights** (GA), **Street View Insights metadata** (GA; **Street View Insights LiDAR add-on (where enabled; Preview / Experimental)**), **Weather Insights** (Experimental), and **Earth AI** (Experimental) tables directly in **Gemini Enterprise Chat** via the `v1alpha` connector (**Preview**; project allowlist required) with zero custom backend code.
+Expose **Places Insights** (GA), **Roads Management Insights** (GA), **Street View Insights metadata** (GA; **Street View Insights LiDAR add-on (where enabled; Preview / Experimental)**), **Weather Insights** (Experimental), and **Earth AI** (Experimental) tables directly in the main **Gemini Enterprise web app** via the `v1alpha` connector (**Preview**; project allowlist required) without deploying a custom backend service.
 
 ## 1. Prerequisites, Analytics Hub Subscriptions & User IAM
 
@@ -143,5 +143,5 @@ Upload `/tmp/ge_pattern1/geospatial-insights-bigquery/SKILL.md` into Gemini Ente
 
 ## 6. End-User Activation
 
-1. Open **Gemini Enterprise Chat** (click **New chat** if currently inside a Custom Agent).
+1. Open the main **Gemini Enterprise web app** home screen (click **New chat** if currently inside a dedicated agent page).
 2. Click **Manage your data** in the prompt box, authorize BigQuery OAuth once, and toggle the **BigQuery Geospatial Insights** connector **ON**.

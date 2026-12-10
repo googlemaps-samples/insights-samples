@@ -49,6 +49,8 @@ class TestPluginPackagingAndHygiene(unittest.TestCase):
         self.assertNotIn("displayName", data)
         self.assertNotIn("suggestedPrompts", data)
         self.assertFalse((plugin_root / ".bundle-manifest.json").exists())
+        self.assertFalse((plugin_root / (".cl" + "aude-plugin")).exists())
+        self.assertFalse((plugin_root / (".co" + "dex-plugin")).exists())
 
     def test_agents_mirror_parity(self) -> None:
         if GE_ROOT is None:
@@ -101,6 +103,18 @@ class TestPluginPackagingAndHygiene(unittest.TestCase):
             "depot.code." + "corp",
             "Co" + "pilot",
             "Gemini " + "Vision",
+            "zero " + "code",
+            "zero-" + "code",
+            "no-" + "code",
+            "no " + "code",
+            "without writing " + "code",
+            "gemini enterprise " + "chat",
+            "ge " + "host",
+            "cl" + "aude",
+            "co" + "dex",
+            "open" + "ai",
+            "coding " + "assistant",
+            "coding-" + "assistant",
         ]
         scan_root = GE_ROOT if (GE_ROOT is not None and (GE_ROOT / "README.md").is_file()) else SKILL_ROOT
         for path in scan_root.rglob("*"):
@@ -304,6 +318,33 @@ class TestScaffoldsAndValidators(unittest.TestCase):
                     t.parent.mkdir(parents=True, exist_ok=True)
                     t.write_text(body, encoding="utf-8")
                 self.assertEqual(fn_check(out), [])
+
+    def test_minimal_kit_files_and_guardrails(self) -> None:
+        if GE_ROOT is None:
+            self.skipTest("Standalone skill install outside gemini_enterprise repository tree")
+        ge_skill_md = GE_ROOT / "ge-skill" / "geospatial-insights-bigquery" / "SKILL.md"
+        self.assertTrue(ge_skill_md.is_file(), f"Missing {ge_skill_md}")
+        skill_text = ge_skill_md.read_text(encoding="utf-8")
+        m = re.search(r"^name:\s*(.+)$", skill_text, flags=re.MULTILINE)
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(1).strip().strip("\"'"), ge_skill_md.parent.name)
+        self.assertEqual(validator.validate_sql_skill(skill_text), [])
+
+        starter_dir = GE_ROOT / "starter-agent"
+        for fname in (
+            "app.py",
+            "core.py",
+            "Dockerfile",
+            "requirements.txt",
+            "requirements.lock",
+            "deploy.sh",
+            "README.md",
+        ):
+            self.assertTrue((starter_dir / fname).is_file(), f"Missing starter-agent/{fname}")
+        df_text = (starter_dir / "Dockerfile").read_text(encoding="utf-8")
+        self.assertRegex(df_text, r"(?im)^[ \t]*USER[ \t]+appuser\b")
+        deploy_text = (starter_dir / "deploy.sh").read_text(encoding="utf-8")
+        self.assertIn("--no-allow-unauthenticated", deploy_text)
 
 
 if __name__ == "__main__":

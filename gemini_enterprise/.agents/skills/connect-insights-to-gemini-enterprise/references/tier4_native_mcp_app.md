@@ -1,10 +1,10 @@
 # Pattern 4: Streamable HTTP Embedded MCP Apps (`SEP-1865`)
 
-Expose a full custom HTML, JavaScript, or WebGL spatial studio (for example, 3D LiDAR viewers (where enabled; Preview / Experimental), Maps JS 3D canvases, or interactive simulators) inside **Gemini Enterprise Chat** or the **App Gallery** via a Streamable HTTP MCP App.
+Expose a full custom HTML, JavaScript, or WebGL spatial studio (for example, 3D LiDAR viewers (where enabled; Preview / Experimental), Maps JS 3D canvases, or interactive simulators) inside the main **Gemini Enterprise web app** or the **App Gallery** via a Streamable HTTP MCP App.
 
 ## 1. Host Boundary & Private Cloud Run Deploy
 
-* **Gemini Enterprise Chat only:** Register `custom_mcp` Data Connectors on Gemini Enterprise Chat (Custom A2A/ADK agents cannot mount MCP Apps).
+* **Main GE app only:** Register `custom_mcp` Data Connectors on the main Gemini Enterprise app (dedicated A2A/ADK agents cannot mount MCP Apps).
 * **Private Cloud Run IAM:** Deploy with `--no-allow-unauthenticated` and grant `roles/run.invoker` exclusively to `service-{PROJECT_NUMBER}@gcp-sa-discoveryengine.iam.gserviceaccount.com`. Gemini Enterprise sends `X-Serverless-Authorization` OIDC tokens strictly to `*.run.app` Cloud Run URLs (avoid custom domains/LBs for `instance_uri`):
 
 ```bash
@@ -138,4 +138,4 @@ curl -sS -X PATCH \
   -d '{"dataStoreIds": ["<EXISTING_STORE_ID_IF_ANY>", "'"${COLLECTION_ID}"'_mcp_data"]}'
 ```
 
-*(Note: If `setUpDataConnector` fails with a policy error, check org policies `constraints/discoveryengine.managed.disableCustomMcpServerConnector` and `allowedEgressFqdns` / `allowedDataSources`.)* Toggle the connector **ON** under **Manage your data** in Gemini Enterprise Chat.
+*(Note: If `setUpDataConnector` fails with a policy error, check org policies `constraints/discoveryengine.managed.disableCustomMcpServerConnector` and `allowedEgressFqdns` / `allowedDataSources`.)* Toggle the connector **ON** under **Manage your data** in the main Gemini Enterprise web app.
