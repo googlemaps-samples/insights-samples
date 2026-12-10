@@ -1,0 +1,10 @@
+a2a-sdk==0.3.26
+fastapi==0.162.0
+google-cloud-bigquery==3.47.0
+google-cloud-storage==3.17.1
+google-genai==2.34.0
+httpx==0.28.1
+pillow==13.0.0
+pydantic==2.14.2
+starlette==1.10.0
+uvicorn==0.54.0

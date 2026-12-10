@@ -3,19 +3,28 @@ name: connect-insights-to-gemini-enterprise
 description: >-
   Connects Google Maps Platform Geospatial Analytics datasets (Places Insights,
   Roads Management Insights, Street View Insights, Weather Insights, WeatherNext,
-  Earth AI) to Gemini Enterprise across four patterns: (1) BigQuery Connector +
-  SQL Skill, (2) Agent Engine (ADK), (3) Split-Screen A2UI v0.9 Canvas with
-  GoogleMap and PlaceDetailsCompact, and (4) Streamable HTTP Embedded MCP Apps
-  (SEP-1865). Use when designing, scaffolding, or validating Gemini Enterprise
-  Geospatial Analytics integrations. Don't use for standalone web apps outside
-  Gemini Enterprise.
+  Earth AI) to Gemini Enterprise via a 2-tier minimal kit (0-deploy BigQuery GE
+  Skill or 1-command Cloud Run A2A + A2UI v0.9 starter), plus full scaffolds for
+  Agent Engine (ADK) and Embedded MCP Apps (SEP-1865). Use when designing,
+  scaffolding, or validating Gemini Enterprise Geospatial Analytics integrations
+  in a coding assistant. Don't use for standalone web apps outside Gemini
+  Enterprise.
 ---
 
 # Connect Geospatial Analytics to Gemini Enterprise
 
-Pick the lightest pattern that satisfies the data access, launch-stage, and visual UX your customer needs. See [`gemini_enterprise/README.md`](https://github.com/googlemaps-samples/insights-samples/tree/main/gemini_enterprise) for install commands (`agy`, `claude`, workspace `.agents/skills/`) and `gcloud` prerequisites.
+This skill runs inside **a coding assistant** (Antigravity, Claude Code, Codex) to help engineers scaffold, customize, and validate GCP resources. Importing this skill directly into Gemini Enterprise will not connect BigQuery or deploy agents.
 
-## 1. Choose the Right Integration Pattern
+## 0. Start with the Ready-to-Use Kit (Fastest Path)
+
+Before generating custom multi-service scaffolds, check if the ready-to-use files satisfy the customer use case:
+
+- **Tier 1 · 0 Deploys (`../../ge-skill/geospatial-insights-bigquery/SKILL.md`):** Upload this `SKILL.md` directly inside **Gemini Enterprise -> Skills -> Upload** alongside the **BigQuery (Federated Query)** connector in Cloud Console. Zero code, zero deployments, ideal for tables & SQL.
+- **Tier 2 · 1 Deploy (`../../starter-agent/`):** Run `./deploy.sh --project {PROJECT_ID}` once to deploy a private Cloud Run A2A + **A2UI v0.9** agent (`GoogleMap` + `VegaChart` Canvas + Zero-URI Street View previews, zero OAuth server) and register its agent card URL in Cloud Console.
+
+See [`gemini_enterprise/README.md`](https://github.com/googlemaps-samples/insights-samples/tree/main/gemini_enterprise) for install commands (`agy`, `claude`, workspace `.agents/skills/`) and IAM prerequisites.
+
+## 1. Choose the Right Integration Pattern (Custom Scaffolds)
 
 | Pattern | Best Datasets | GE Host | Visual Experience | Stage | Guide |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -55,7 +64,8 @@ Also validate Pattern 2 registrations (`--check-adk-registration`), Pattern 3 A2
 
 ## 4. Workflow Checklist
 
-1. **Pick a pattern** from Section 1 and confirm dataset/widget launch stages for the customer environment.
-2. **Read the pattern guide** in `references/` and generate starter configs via `scripts/generate_ge_scaffold.py` (`--pattern 1..4`).
-3. **Run `scripts/validate_ge_integration.py`** to catch write actions, invalid A2A/ADK cards, `256 KiB` A2UI breaks, `GoogleMap` route pitfalls, and missing WebGL CSP `blob:` entries.
-4. **Verify live:** For Patterns 1 and 4, open Gemini Enterprise Chat (`https://business.gemini.google/home/cid/{CID}` or `vertexaisearch.cloud.google.com/home/cid/{CID}`), click **Manage your data** in the prompt box, authorize OAuth if prompted, and toggle the connector **ON**. For Patterns 2 and 3, copy `{AGENT_ID}` from the `POST .../agents` response `.name` and `{CID}` from Cloud Console or your Web App URL, then open `https://business.gemini.google/home/cid/{CID}/r/agent/{AGENT_ID}/session/-` (which deep-links directly to the custom agent).
+1. **Check the 2-Tier Minimal Kit** (`ge-skill/` or `starter-agent/`) before building a custom scaffold.
+2. **Pick a pattern** from Section 1 if customizing and confirm dataset/widget launch stages for the customer environment.
+3. **Read the pattern guide** in `references/` and generate starter configs via `scripts/generate_ge_scaffold.py` (`--pattern 1..4`).
+4. **Run `scripts/validate_ge_integration.py`** to catch write actions, invalid A2A/ADK cards, `256 KiB` A2UI breaks, `GoogleMap` route pitfalls, and missing WebGL CSP `blob:` entries.
+5. **Verify live:** For Patterns 1 and 4, open Gemini Enterprise Chat (`https://business.gemini.google/home/cid/{CID}` or `vertexaisearch.cloud.google.com/home/cid/{CID}`), click **Manage your data** in the prompt box, authorize OAuth if prompted, and toggle the connector **ON**. For Patterns 2 and 3, copy `{AGENT_ID}` from the `POST .../agents` response `.name` and `{CID}` from Cloud Console or your Web App URL, then open `https://business.gemini.google/home/cid/{CID}/r/agent/{AGENT_ID}/session/-` (which deep-links directly to the custom agent).
