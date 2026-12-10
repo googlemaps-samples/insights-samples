@@ -49,6 +49,8 @@ class TestPluginPackagingAndHygiene(unittest.TestCase):
         self.assertNotIn("displayName", data)
         self.assertNotIn("suggestedPrompts", data)
         self.assertFalse((plugin_root / ".bundle-manifest.json").exists())
+        self.assertFalse((plugin_root / (".cl" + "aude-plugin")).exists())
+        self.assertFalse((plugin_root / (".co" + "dex-plugin")).exists())
 
     def test_agents_mirror_parity(self) -> None:
         if GE_ROOT is None:
@@ -108,6 +110,11 @@ class TestPluginPackagingAndHygiene(unittest.TestCase):
             "without writing " + "code",
             "gemini enterprise " + "chat",
             "ge " + "host",
+            "cl" + "aude",
+            "co" + "dex",
+            "open" + "ai",
+            "coding " + "assistant",
+            "coding-" + "assistant",
         ]
         scan_root = GE_ROOT if (GE_ROOT is not None and (GE_ROOT / "README.md").is_file()) else SKILL_ROOT
         for path in scan_root.rglob("*"):

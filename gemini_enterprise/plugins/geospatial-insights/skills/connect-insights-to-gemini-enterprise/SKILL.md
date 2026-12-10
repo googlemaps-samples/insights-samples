@@ -7,13 +7,13 @@ description: >-
   Connector + GE Skill, or a 1-command Cloud Run A2A + A2UI v0.9 starter), plus
   full scaffolds for Agent Engine (ADK) and Embedded MCP Apps (SEP-1865). Use
   when designing, scaffolding, or validating Gemini Enterprise Geospatial
-  Analytics integrations in a coding assistant. Don't use for standalone web apps
+  Analytics integrations in Antigravity. Don't use for standalone web apps
   outside Gemini Enterprise.
 ---
 
 # Connect Geospatial Analytics to Gemini Enterprise
 
-This skill runs inside **a coding assistant** (Antigravity, Claude Code, Codex) to help engineers scaffold, customize, and validate GCP resources. Importing this skill directly into Gemini Enterprise will not connect BigQuery or deploy agents.
+This skill runs inside **Antigravity** to help engineers scaffold, customize, and validate GCP resources. Importing this skill directly into Gemini Enterprise will not connect BigQuery or deploy agents.
 
 ## 0. Start with the Ready-to-Use Kit (Fastest Path)
 
@@ -22,7 +22,7 @@ Before generating custom multi-service scaffolds, check if the ready-to-use file
 - **Tier 1 · Cloud Console Setup (`../../ge-skill/geospatial-insights-bigquery/SKILL.md`):** Upload this `SKILL.md` directly inside **Gemini Enterprise -> Skills -> Upload** alongside the **BigQuery (Federated Query)** connector in Cloud Console (no custom backend service to deploy; ideal for tables & SQL).
 - **Tier 2 · 1 Deploy (`../../starter-agent/`):** Run `./deploy.sh --project {PROJECT_ID}` once to deploy a private Cloud Run A2A + **A2UI v0.9** agent (`GoogleMap` + `VegaChart` Canvas + Zero-URI Street View previews, zero OAuth server) and register its agent card URL in Cloud Console.
 
-See [`gemini_enterprise/README.md`](https://github.com/googlemaps-samples/insights-samples/tree/main/gemini_enterprise) for install commands (`agy`, `claude`, workspace `.agents/skills/`) and IAM prerequisites.
+See [`gemini_enterprise/README.md`](https://github.com/googlemaps-samples/insights-samples/tree/main/gemini_enterprise) for Antigravity install commands (`agy plugin install`, workspace `.agents/skills/`) and IAM prerequisites.
 
 ## 1. Choose the Right Integration Pattern (Custom Scaffolds)
 
