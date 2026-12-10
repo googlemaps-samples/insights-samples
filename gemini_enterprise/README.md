@@ -2,12 +2,12 @@
 
 Connect **Google Maps Platform Geospatial Analytics** datasets (**Places Insights**, **Roads Management Insights**, **Street View Insights**, **Weather Insights\***, **WeatherNext\***, and **Earth AI\***) to **Gemini Enterprise** using the lightest path for your use case.
 
-## Two Ways to Connect (0 Deploys or 1 Deploy)
+## Two Ways to Connect
 
-| Tier | What You Get | Minimum Steps | Folder |
+| Setup Option | What You Get | Minimum Steps | Folder |
 | :--- | :--- | :--- | :--- |
-| **Tier 1 · 0 Deploys** *(Tables & SQL)* | Places, Roads, SVI metadata, Weather\*, Earth AI\* inside Gemini Enterprise Chat | Enable **BigQuery (Federated Query)** in Cloud Console + upload `SKILL.md` in Gemini Enterprise **Skills** | [`ge-skill/`](ge-skill/) |
-| **Tier 2 · 1 Deploy** *(Imagery & Interactive Maps)* | BigQuery SQL + Zero-URI Street View previews + split-screen `GoogleMap` & `VegaChart` Canvas (zero OAuth server) | Run `./deploy.sh` (`gcloud run deploy --source .`) and register A2A card in Cloud Console | [`starter-agent/`](starter-agent/) |
+| **Tier 1 · Cloud Console Setup** *(Tables & SQL)* | Places, Roads, SVI metadata, Weather\*, Earth AI\* in the main Gemini Enterprise web app | Connect **BigQuery (Federated Query)** in Cloud Console + upload `SKILL.md` under **Skills** (no custom backend service to deploy) | [`ge-skill/`](ge-skill/) |
+| **Tier 2 · 1 Cloud Run Service** *(Imagery & Interactive Maps)* | BigQuery SQL + Zero-URI Street View previews + split-screen `GoogleMap` & `VegaChart` Canvas (no separate OAuth server) | Run `./deploy.sh` (`gcloud run deploy --source .`) and register A2A card in Cloud Console | [`starter-agent/`](starter-agent/) |
 | **Optional Customize** *(Coding Assistant)* | Custom multi-agent Agent Engine (`adkAgentDefinition`) or Embedded MCP App (`SEP-1865`) scaffolds & validators | Load `connect-insights-to-gemini-enterprise` in Antigravity, Claude Code, or Codex (does not run inside GE) | [`plugins/geospatial-insights/`](plugins/geospatial-insights/) |
 
 *\*Places Insights, Roads Management Insights, and Street View Insights (Cropped & Full-Frame) are **GA**; 360° Pano is **Preview**; Street View LiDAR add-on (where enabled), Weather Insights, WeatherNext, Earth AI, and Maps Agentic UI widgets are **Preview / Experimental** (no SLA). Discovery Engine `v1alpha` APIs and Preview connectors require project allowlisting.*
@@ -16,8 +16,8 @@ Connect **Google Maps Platform Geospatial Analytics** datasets (**Places Insight
 
 ## Tier 1 vs. Tier 2 at a Glance
 
-- **Tier 1 (`ge-skill/`, 0 deployments):** In-app Gemini Enterprise `SKILL.md` grounding BigQuery's `execute_sql_readonly` tool with `PLACES_COUNT_*` TVFs, `SELECT WITH AGGREGATION_THRESHOLD`, `record_time` pruning, `*_latest` Street View views, and Zero-URI rules. Note: Gemini Enterprise Chat previews sandbox external requests (`connect-src 'none'`), so Tier 1 stays tables-and-citations only.
-- **Tier 2 (`starter-agent/`, 1 private Cloud Run deploy):** Single A2A + GA **A2UI v0.9** service using Cloud Run IAM (only `service-{PROJECT_NUMBER}@gcp-sa-discoveryengine.iam.gserviceaccount.com` receives `roles/run.invoker`) with zero OAuth server setup, adding Zero-URI Street View previews and a split-screen interactive `GoogleMap` + `VegaChart` Canvas.
+- **Tier 1 (`ge-skill/`, Cloud Console Setup):** In-app Gemini Enterprise `SKILL.md` grounding BigQuery's `execute_sql_readonly` tool with `PLACES_COUNT_*` TVFs, `SELECT WITH AGGREGATION_THRESHOLD`, `record_time` pruning, `*_latest` Street View views, and Zero-URI rules. Note: Built-in Gemini Enterprise HTML previews sandbox external requests (`connect-src 'none'`), so Tier 1 stays tables-and-citations only.
+- **Tier 2 (`starter-agent/`, 1 Cloud Run service):** Single A2A + GA **A2UI v0.9** service using Cloud Run IAM (only `service-{PROJECT_NUMBER}@gcp-sa-discoveryengine.iam.gserviceaccount.com` receives `roles/run.invoker`) with no OAuth server setup, adding Zero-URI Street View previews and a split-screen interactive `GoogleMap` + `VegaChart` Canvas.
 - **Need Agent Engine (`GEAP`) or Embedded MCP Apps (`SEP-1865`)?** Use the optional coding-assistant skill guides:
   - [Pattern 1: BigQuery Connector + Skill](plugins/geospatial-insights/skills/connect-insights-to-gemini-enterprise/references/tier1_bigquery_connector_and_skill.md)
   - [Pattern 2: Agent Engine (ADK)](plugins/geospatial-insights/skills/connect-insights-to-gemini-enterprise/references/tier2_adk_agent_engine.md)

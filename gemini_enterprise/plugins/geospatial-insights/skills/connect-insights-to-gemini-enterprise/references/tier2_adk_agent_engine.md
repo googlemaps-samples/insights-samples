@@ -4,7 +4,7 @@ Deploy an ADK agent on **Agent Engine** (GA runtime; Gemini Enterprise registrat
 
 ## 1. Choose Pattern 2 vs. Pattern 3
 
-* **Pattern 2 (`AdkApp` on Agent Engine):** Best for inline annotated JPEG/PNG images (with lightbox zoom), clickable suggestion chips, and CSV/HTML downloads in Dedicated Custom Agent chat.
+* **Pattern 2 (`AdkApp` on Agent Engine):** Best for inline annotated JPEG/PNG images (with lightbox zoom), clickable suggestion chips, and CSV/HTML downloads inside a dedicated Agent page in Gemini Enterprise.
 * **Pattern 3 (Split-Screen Canvas via A2A + A2UI `v0.9` on Cloud Run):** Best for split-screen `Canvas` layouts with native `GoogleMap`, `PlaceDetailsCompact`, `VegaChart`, and `<1s` photo pan/zoom.
 
 ## 2. Visuals, Suggestion Chips & File Downloads

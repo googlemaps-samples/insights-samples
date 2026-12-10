@@ -101,6 +101,13 @@ class TestPluginPackagingAndHygiene(unittest.TestCase):
             "depot.code." + "corp",
             "Co" + "pilot",
             "Gemini " + "Vision",
+            "zero " + "code",
+            "zero-" + "code",
+            "no-" + "code",
+            "no " + "code",
+            "without writing " + "code",
+            "gemini enterprise " + "chat",
+            "ge " + "host",
         ]
         scan_root = GE_ROOT if (GE_ROOT is not None and (GE_ROOT / "README.md").is_file()) else SKILL_ROOT
         for path in scan_root.rglob("*"):

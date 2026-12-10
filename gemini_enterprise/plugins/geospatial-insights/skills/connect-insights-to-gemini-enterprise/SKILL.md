@@ -3,12 +3,12 @@ name: connect-insights-to-gemini-enterprise
 description: >-
   Connects Google Maps Platform Geospatial Analytics datasets (Places Insights,
   Roads Management Insights, Street View Insights, Weather Insights, WeatherNext,
-  Earth AI) to Gemini Enterprise via a 2-tier minimal kit (0-deploy BigQuery GE
-  Skill or 1-command Cloud Run A2A + A2UI v0.9 starter), plus full scaffolds for
-  Agent Engine (ADK) and Embedded MCP Apps (SEP-1865). Use when designing,
-  scaffolding, or validating Gemini Enterprise Geospatial Analytics integrations
-  in a coding assistant. Don't use for standalone web apps outside Gemini
-  Enterprise.
+  Earth AI) to Gemini Enterprise via two setup paths (Cloud Console BigQuery
+  Connector + GE Skill, or a 1-command Cloud Run A2A + A2UI v0.9 starter), plus
+  full scaffolds for Agent Engine (ADK) and Embedded MCP Apps (SEP-1865). Use
+  when designing, scaffolding, or validating Gemini Enterprise Geospatial
+  Analytics integrations in a coding assistant. Don't use for standalone web apps
+  outside Gemini Enterprise.
 ---
 
 # Connect Geospatial Analytics to Gemini Enterprise
@@ -19,23 +19,23 @@ This skill runs inside **a coding assistant** (Antigravity, Claude Code, Codex) 
 
 Before generating custom multi-service scaffolds, check if the ready-to-use files satisfy the customer use case:
 
-- **Tier 1 · 0 Deploys (`../../ge-skill/geospatial-insights-bigquery/SKILL.md`):** Upload this `SKILL.md` directly inside **Gemini Enterprise -> Skills -> Upload** alongside the **BigQuery (Federated Query)** connector in Cloud Console. Zero code, zero deployments, ideal for tables & SQL.
+- **Tier 1 · Cloud Console Setup (`../../ge-skill/geospatial-insights-bigquery/SKILL.md`):** Upload this `SKILL.md` directly inside **Gemini Enterprise -> Skills -> Upload** alongside the **BigQuery (Federated Query)** connector in Cloud Console (no custom backend service to deploy; ideal for tables & SQL).
 - **Tier 2 · 1 Deploy (`../../starter-agent/`):** Run `./deploy.sh --project {PROJECT_ID}` once to deploy a private Cloud Run A2A + **A2UI v0.9** agent (`GoogleMap` + `VegaChart` Canvas + Zero-URI Street View previews, zero OAuth server) and register its agent card URL in Cloud Console.
 
 See [`gemini_enterprise/README.md`](https://github.com/googlemaps-samples/insights-samples/tree/main/gemini_enterprise) for install commands (`agy`, `claude`, workspace `.agents/skills/`) and IAM prerequisites.
 
 ## 1. Choose the Right Integration Pattern (Custom Scaffolds)
 
-| Pattern | Best Datasets | GE Host | Visual Experience | Stage | Guide |
+| Pattern | Best Datasets | Where Users Access It | Visual Experience | Stage | Guide |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. BigQuery Connector + Skill** | Places Insights, Roads Management Insights, Street View Insights metadata, Weather Insights*, Earth AI* | Gemini Enterprise Chat | Tables & citations | **Preview** (`v1alpha`; allowlist required) | [Pattern 1](references/tier1_bigquery_connector_and_skill.md) |
-| **2. Agent Engine (ADK)** | All BigQuery + Cloud Storage imagery | Custom Agent Chat | Inline PNG/JPEG, chips & structured exports | ADK **GA** · GE registration **Preview** (`v1alpha`) | [Pattern 2](references/tier2_adk_agent_engine.md) |
-| **3. Split-Screen Canvas (A2A + A2UI v0.9)** | All BigQuery, imagery & Maps APIs | Custom Agent Chat | Split-screen `GoogleMap`*, `VegaChart` & photos | Maps A2UI widgets: **Experimental** | [Pattern 3](references/tier3_a2a_a2ui_canvas.md) |
-| **4. Embedded MCP App (SEP-1865)** | All datasets + Street View Insights LiDAR add-on* / WebGL | Gemini Enterprise Chat (`custom_mcp`) | Sandboxed PiP, inline or Gallery HTML app | **Preview / Experimental** (`v1alpha` API) | [Pattern 4](references/tier4_native_mcp_app.md) |
+| **1. BigQuery Connector + Skill** | Places Insights, Roads Management Insights, Street View Insights metadata, Weather Insights*, Earth AI* | Main GE app (`Manage your data`) | Tables & citations | **Preview** (`v1alpha`; allowlist required) | [Pattern 1](references/tier1_bigquery_connector_and_skill.md) |
+| **2. Agent Engine (ADK)** | All BigQuery + Cloud Storage imagery | Dedicated Agent page (sidebar / direct link) | Inline PNG/JPEG, chips & structured exports | ADK **GA** · GE registration **Preview** (`v1alpha`) | [Pattern 2](references/tier2_adk_agent_engine.md) |
+| **3. Split-Screen Canvas (A2A + A2UI v0.9)** | All BigQuery, imagery & Maps APIs | Dedicated Agent page (sidebar / direct link) | Split-screen `GoogleMap`*, `VegaChart` & photos | Maps A2UI widgets: **Experimental** | [Pattern 3](references/tier3_a2a_a2ui_canvas.md) |
+| **4. Embedded MCP App (SEP-1865)** | All datasets + Street View Insights LiDAR add-on* / WebGL | Main GE app (`custom_mcp`) | Sandboxed PiP, inline or Gallery HTML app | **Preview / Experimental** (`v1alpha` API) | [Pattern 4](references/tier4_native_mcp_app.md) |
 
 *\*Stage note:* Places Insights, Roads Management Insights, and Street View Insights (Cropped & Full-Frame) are **GA**; 360° Pano is **Preview**; the Street View Insights LiDAR add-on (where enabled), Weather Insights, WeatherNext, Earth AI, and the Maps Agentic UI Toolkit (`GoogleMap` / `PlaceDetailsCompact` in A2UI) are **Preview / Experimental** (no SLA). Discovery Engine `v1alpha` connector and agent registration endpoints use Preview APIs (project allowlist required).
 
-**Host boundary:** Connectors (`bigquery_mcp`, `custom_mcp`) and Embedded MCP Apps run inside **Gemini Enterprise Chat**. Dedicated Custom Agents (`adkAgentDefinition`, `a2aAgentDefinition`) use backend tool loops and A2UI instead of Data Store connectors.
+**Where each pattern runs:** Data Connectors (`bigquery_mcp`, `custom_mcp`) and Embedded MCP Apps run on the main Gemini Enterprise home screen via **Manage your data**. Dedicated Agents (`adkAgentDefinition`, `a2aAgentDefinition`) open on their own agent page and query BigQuery or Cloud Storage from their backend instead of using Data Store connectors.
 
 ## 2. Shared Prerequisites
 
@@ -68,4 +68,4 @@ Also validate Pattern 2 registrations (`--check-adk-registration`), Pattern 3 A2
 2. **Pick a pattern** from Section 1 if customizing and confirm dataset/widget launch stages for the customer environment.
 3. **Read the pattern guide** in `references/` and generate starter configs via `scripts/generate_ge_scaffold.py` (`--pattern 1..4`).
 4. **Run `scripts/validate_ge_integration.py`** to catch write actions, invalid A2A/ADK cards, `256 KiB` A2UI breaks, `GoogleMap` route pitfalls, and missing WebGL CSP `blob:` entries.
-5. **Verify live:** For Patterns 1 and 4, open Gemini Enterprise Chat (`https://business.gemini.google/home/cid/{CID}` or `vertexaisearch.cloud.google.com/home/cid/{CID}`), click **Manage your data** in the prompt box, authorize OAuth if prompted, and toggle the connector **ON**. For Patterns 2 and 3, copy `{AGENT_ID}` from the `POST .../agents` response `.name` and `{CID}` from Cloud Console or your Web App URL, then open `https://business.gemini.google/home/cid/{CID}/r/agent/{AGENT_ID}/session/-` (which deep-links directly to the custom agent).
+5. **Verify live:** For Patterns 1 and 4, open the main Gemini Enterprise web app (`https://business.gemini.google/home/cid/{CID}` or `vertexaisearch.cloud.google.com/home/cid/{CID}`), click **Manage your data** in the prompt box, authorize OAuth if prompted, and toggle the connector **ON**. For Patterns 2 and 3, copy `{AGENT_ID}` from the `POST .../agents` response `.name` and `{CID}` from Cloud Console or your Web App URL, then open `https://business.gemini.google/home/cid/{CID}/r/agent/{AGENT_ID}/session/-` (which deep-links directly to the dedicated agent page).

@@ -1,6 +1,6 @@
-# Tier 1: Zero-Code Setup (BigQuery Connector + GE Skill)
+# Tier 1: BigQuery Connector + GE Skill (Cloud Console Setup)
 
-Query **Places Insights**, **Roads Management Insights**, **Street View Insights** metadata, **Weather Insights\***, **WeatherNext\***, and **Earth AI\*** directly inside **Gemini Enterprise Chat** with **zero code and zero deployments**.
+Query **Places Insights**, **Roads Management Insights**, **Street View Insights** metadata, **Weather Insights\***, **WeatherNext\***, and **Earth AI\*** directly inside the main **Gemini Enterprise web app** by connecting BigQuery in Cloud Console and uploading one grounding `SKILL.md` (no custom backend service to deploy).
 
 *\*Places Insights, Roads Management Insights, and Street View Insights (Cropped & Full-Frame) are GA; 360° Pano is Preview; Street View LiDAR add-on, Weather Insights, WeatherNext, and Earth AI are Preview / Experimental.*
 
@@ -20,13 +20,13 @@ Query **Places Insights**, **Roads Management Insights**, **Street View Insights
 1. Download [`geospatial-insights-bigquery/SKILL.md`](geospatial-insights-bigquery/SKILL.md).
 2. Open your **Gemini Enterprise** web app (`https://business.gemini.google/home/cid/{CID}`).
 3. Open the navigation menu -> **Skills -> Add -> Upload** and upload `SKILL.md`.
-   *(Optional: If you want a dedicated named tile in the agent gallery without writing code, attach the uploaded Skill and BigQuery Data Store inside **Agent Designer**.)*
+   *(Optional: If you want a dedicated named tile in the agent gallery, attach the uploaded Skill and BigQuery Data Store inside **Agent Designer**.)*
 
 ---
 
-## Step 3: Query in Gemini Enterprise Chat
+## Step 3: Query in the Gemini Enterprise Web App
 
-In Gemini Enterprise Chat, click **Manage your data** in the prompt box, authorize BigQuery OAuth if prompted, and toggle the BigQuery connector **ON**.
+In the main Gemini Enterprise prompt bar, click **Manage your data**, authorize BigQuery OAuth if prompted, and toggle the BigQuery connector **ON**.
 
 Sample prompts:
 - **Places Insights:** `"Show top 5 restaurant categories within 2 km of downtown Austin using Places Insights."`
