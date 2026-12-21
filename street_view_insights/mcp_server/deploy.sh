@@ -38,6 +38,8 @@ if [[ "${ALLOWED_GCS_PREFIX}" != gs://* || "${ALLOWED_GCS_PREFIX}" == "gs://your
 fi
 
 IMAGE_TAG="${REGION}-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/${SERVICE_NAME}:latest"
+SERVICE_ACCOUNT_EMAIL="${SERVICE_ACCOUNT_EMAIL:-YOUR_SERVICE_ACCOUNT_EMAIL}"
+ALLOWED_INGRESS="${ALLOWED_INGRESS:-all}"
 
 echo "Building container image using Cloud Build..."
 CLOUDSDK_CORE_INTERACTIVE_UX_STYLE=OFF gcloud builds submit . \

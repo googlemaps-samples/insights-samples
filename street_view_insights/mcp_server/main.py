@@ -760,7 +760,7 @@ app = BearerAuthMiddleware(mcp.sse_app())
 
 
 if __name__ == "__main__":
-    transport = os.getenv("MCP_TRANSPORT", "sse").strip().lower()
+    transport = os.getenv("MCP_TRANSPORT", "http").strip().lower()
     if transport == "stdio":
         mcp.run(transport="stdio")
     else:
