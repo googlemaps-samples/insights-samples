@@ -28,6 +28,10 @@ export REGION="us-central1"
 export SERVICE_ACCOUNT_EMAIL="svi-mcp-sa@${PROJECT_ID}.iam.gserviceaccount.com"
 export ALLOWED_GCS_PREFIX="gs://YOUR_SVI_IMAGERY_BUCKET/"
 export ALLOWED_CALLER_EMAILS="your-user@example.com"
+# Optional: set for org-policy-restricted projects (e.g., internal-and-cloud-load-balancing)
+# export ALLOWED_INGRESS="internal-and-cloud-load-balancing"
+# Optional: defaults to FastMCP v3 Streamable HTTP ("http" at /mcp); set "sse" for legacy /sse
+# export MCP_TRANSPORT="http"
 
 ./deploy.sh
 ```
@@ -47,13 +51,13 @@ gcloud run services proxy streetview-imagery-insights-mcp \
   --quiet
 ```
 
-Then point your `mcp_config.json` at the local authenticated proxy:
+Then point your `mcp_config.json` at the local authenticated proxy (FastMCP v3 serves Streamable HTTP at `/mcp` by default; set `MCP_TRANSPORT=sse` if you need the legacy `/sse` endpoint):
 
 ```json
 {
   "mcpServers": {
     "streetview-imagery-insights": {
-      "url": "http://127.0.0.1:8080/sse"
+      "url": "http://127.0.0.1:8080/mcp"
     }
   }
 }
