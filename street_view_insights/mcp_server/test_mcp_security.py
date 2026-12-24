@@ -12,9 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Unit tests for MCP server security controls and gemini-4-hydrogen defaults."""
+"""Unit tests for FastMCP v3 server security controls, dataset resolution, and tools."""
 
 import asyncio
+import importlib.util
+import io
 import json
 import os
 import sys
@@ -22,11 +24,11 @@ import types as pytypes
 import unittest
 from unittest.mock import MagicMock, patch
 
-# Provide lightweight stub if mcp/uvicorn are not installed in the test runner venv.
-if "mcp.server.fastmcp" not in sys.modules:
-    mcp_mod = pytypes.ModuleType("mcp")
-    mcp_server_mod = pytypes.ModuleType("mcp.server")
-    fastmcp_mod = pytypes.ModuleType("mcp.server.fastmcp")
+from PIL import Image
+
+# Provide lightweight stubs only if fastmcp/starlette are not installed in the runner venv.
+if importlib.util.find_spec("fastmcp") is None:
+    fastmcp_mod = pytypes.ModuleType("fastmcp")
 
     class _StubFastMCP:
         def __init__(self, *args, **kwargs):
@@ -37,19 +39,31 @@ if "mcp.server.fastmcp" not in sys.modules:
                 return fn
             return _dec
 
-        def sse_app(self):
+        def http_app(self, *args, middleware=None, **kwargs):
             async def _inner(scope, receive, send):
                 await send({"type": "http.response.start", "status": 200, "headers": []})
                 await send({"type": "http.response.body", "body": b"ok"})
-            return _inner
+
+            app = _inner
+            for mw in reversed(middleware or []):
+                app = mw.cls(app, *mw.args, **mw.kwargs)
+            return app
 
     fastmcp_mod.FastMCP = _StubFastMCP
-    sys.modules["mcp"] = mcp_mod
-    sys.modules["mcp.server"] = mcp_server_mod
-    sys.modules["mcp.server.fastmcp"] = fastmcp_mod
+    sys.modules["fastmcp"] = fastmcp_mod
 
-if "uvicorn" not in sys.modules:
-    sys.modules["uvicorn"] = pytypes.ModuleType("uvicorn")
+if importlib.util.find_spec("starlette.middleware") is None:
+    starlette_mod = sys.modules.setdefault("starlette", pytypes.ModuleType("starlette"))
+    mw_mod = pytypes.ModuleType("starlette.middleware")
+
+    class _StubMiddleware:
+        def __init__(self, cls, *args, **kwargs):
+            self.cls = cls
+            self.args = args
+            self.kwargs = kwargs
+
+    mw_mod.Middleware = _StubMiddleware
+    sys.modules["starlette.middleware"] = mw_mod
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import main as mcp_main  # noqa: E402
@@ -97,6 +111,35 @@ class McpSecurityTests(unittest.TestCase):
         )
         self.assertEqual((proj, ds), ("valid-project-123", "imagery_insights___us"))
 
+    def test_resolve_and_validate_dataset_formats(self):
+        self.assertEqual(
+            mcp_main.resolve_and_validate_dataset(
+                "valid-project-123", "imagery_insights___us"
+            ),
+            ("valid-project-123", "imagery_insights___us"),
+        )
+        self.assertEqual(
+            mcp_main.resolve_and_validate_dataset(
+                "default-project-1", "other-project-2.imagery_insights___us"
+            ),
+            ("other-project-2", "imagery_insights___us"),
+        )
+        self.assertEqual(
+            mcp_main.resolve_and_validate_dataset(
+                "default-project-1", "other-project-2:imagery_insights___eu"
+            ),
+            ("other-project-2", "imagery_insights___eu"),
+        )
+        with self.assertRaises(ValueError):
+            mcp_main.resolve_and_validate_dataset(
+                "valid-project-123",
+                "imagery_insights___us.all_assets` WHERE 1=1 --",
+            )
+        with self.assertRaises(ValueError):
+            mcp_main.resolve_and_validate_dataset(
+                "valid-project-123", "a.b.imagery_insights___us"
+            )
+
     def test_gcs_allowlist_blocks_confused_deputy(self):
         self.assertTrue(
             mcp_main.is_allowed_gcs_uri(
@@ -131,7 +174,94 @@ class McpSecurityTests(unittest.TestCase):
             self.assertIn("error", out)
             mock_bq.query.assert_not_called()
 
-    def test_bearer_auth_middleware_enforces_oidc_and_audience(self):
+    def test_list_assets_supports_unqualified_and_qualified_datasets(self):
+        mock_bq = MagicMock()
+        mock_bq.project = "valid-project-123"
+        mock_row = pytypes.SimpleNamespace(
+            asset_id="asset-1",
+            asset_type="UTILITY_POLE",
+            location={"latitude": 37.42, "longitude": -122.08},
+            detection_time="2026-08-01T00:00:00Z",
+        )
+        mock_bq.query.return_value.result.return_value = [mock_row]
+
+        with patch.object(mcp_main, "_get_bq_client", return_value=mock_bq):
+            out_short = json.loads(
+                mcp_main.list_assets(dataset_id="imagery_insights___us")
+            )
+            self.assertEqual(len(out_short), 1)
+            self.assertEqual(out_short[0]["asset_id"], "asset-1")
+            self.assertIn(
+                "`valid-project-123.imagery_insights___us.full_frame_assets_latest`",
+                mock_bq.query.call_args.args[0],
+            )
+
+            out_qualified = json.loads(
+                mcp_main.list_assets(
+                    dataset_id="other-project-456.imagery_insights___eu"
+                )
+            )
+            self.assertEqual(len(out_qualified), 1)
+            self.assertIn(
+                "`other-project-456.imagery_insights___eu.full_frame_assets_latest`",
+                mock_bq.query.call_args.args[0],
+            )
+
+    def test_analyze_tools_handle_nullable_bbox_and_mocked_backends(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (320, 200), color=(30, 120, 210)).save(buf, format="JPEG")
+        sample_jpeg = buf.getvalue()
+
+        mock_bq = MagicMock()
+        mock_bq.project = "valid-project-123"
+        obs_row = pytypes.SimpleNamespace(
+            gcs_uri="gs://geoai_published_test__us/frame1.jpg",
+            bbox={"xmin": 10, "ymin": 10, "xmax": 100, "ymax": 100, "lo": None, "hi": None},
+            asset_type="UTILITY_POLE",
+        )
+        pano_row = pytypes.SimpleNamespace(
+            gcs_uri="gs://geoai_published_test__us/pano1.jpg"
+        )
+        mock_genai = MagicMock()
+        mock_genai.models.generate_content.return_value = pytypes.SimpleNamespace(
+            text="Wooden utility pole."
+        )
+
+        with patch.object(mcp_main, "_get_bq_client", return_value=mock_bq), \
+             patch.object(mcp_main, "download_image_bytes", return_value=sample_jpeg), \
+             patch.object(mcp_main.genai, "Client", return_value=mock_genai):
+            mock_bq.query.return_value.result.return_value = [obs_row]
+            crop_out = json.loads(
+                mcp_main.analyze_cropped_asset(
+                    "valid-project-123.imagery_insights___us",
+                    "obs-1",
+                    "Inspect pole",
+                )
+            )
+            self.assertEqual(crop_out["analysis_result"], "Wooden utility pole.")
+
+            ctx_out = json.loads(
+                mcp_main.analyze_full_frame_context(
+                    "imagery_insights___us",
+                    "obs-1",
+                    "Check surroundings",
+                )
+            )
+            self.assertEqual(ctx_out["analysis_result"], "Wooden utility pole.")
+
+            mock_bq.query.return_value.result.return_value = [pano_row]
+            pano_out = json.loads(
+                mcp_main.analyze_panorama_perspective(
+                    "imagery_insights___us",
+                    "pano-1",
+                    heading=45.0,
+                    pitch=0.0,
+                    prompt="Inspect scene",
+                )
+            )
+            self.assertEqual(pano_out["analysis_result"], "Wooden utility pole.")
+
+    def test_bearer_auth_middleware_enforces_oidc_audience_methods_and_headers(self):
         captured = []
 
         async def send(msg):
@@ -140,11 +270,21 @@ class McpSecurityTests(unittest.TestCase):
         async def receive():
             return {"type": "http.request", "body": b""}
 
-        # Missing Authorization -> 401
-        asyncio.run(
-            mcp_main.app({"type": "http", "headers": []}, receive, send)
-        )
+        # Missing Authorization -> 401 + security headers
+        asyncio.run(mcp_main.app({"type": "http", "headers": []}, receive, send))
         self.assertEqual(captured[0]["status"], 401)
+        resp_headers = {k.lower(): v for k, v in captured[0]["headers"]}
+        self.assertEqual(resp_headers.get(b"x-content-type-options"), b"nosniff")
+        self.assertEqual(resp_headers.get(b"x-frame-options"), b"DENY")
+
+        # Disallowed HTTP method (TRACE) -> 405
+        captured.clear()
+        asyncio.run(
+            mcp_main.app(
+                {"type": "http", "method": "TRACE", "headers": []}, receive, send
+            )
+        )
+        self.assertEqual(captured[0]["status"], 405)
 
         # Wrong audience -> 403
         captured.clear()
@@ -161,6 +301,7 @@ class McpSecurityTests(unittest.TestCase):
                 mcp_main.app(
                     {
                         "type": "http",
+                        "method": "POST",
                         "headers": [(b"authorization", b"Bearer valid-token")],
                     },
                     receive,
@@ -168,6 +309,75 @@ class McpSecurityTests(unittest.TestCase):
                 )
             )
         self.assertEqual(captured[0]["status"], 403)
+
+        # Valid /mcp audience passes verify_oidc_bearer_header
+        with patch.object(
+            mcp_main.id_token,
+            "verify_oauth2_token",
+            return_value={
+                "aud": "https://mcp-test.run.app/mcp",
+                "email": "user@example.com",
+                "email_verified": True,
+            },
+        ):
+            self.assertIsNone(
+                mcp_main.verify_oidc_bearer_header("Bearer valid-token")
+            )
+
+        # Explicit ALLOWED_TOKEN_AUDIENCES allows configured extra audience
+        with patch.dict(
+            os.environ,
+            {"ALLOWED_TOKEN_AUDIENCES": "32555940559.apps.googleusercontent.com"},
+        ), patch.object(
+            mcp_main.id_token,
+            "verify_oauth2_token",
+            return_value={
+                "aud": "32555940559.apps.googleusercontent.com",
+                "email": "user@example.com",
+                "email_verified": True,
+            },
+        ):
+            self.assertIsNone(
+                mcp_main.verify_oidc_bearer_header("Bearer valid-token")
+            )
+
+    def test_fastmcp_v3_http_and_sse_apps_and_in_memory_client(self):
+        http_app = mcp_main.create_http_app("http")
+        sse_app = mcp_main.create_http_app("sse")
+        self.assertIsNotNone(http_app)
+        self.assertIsNotNone(sse_app)
+        with self.assertRaises(ValueError):
+            mcp_main.create_http_app("invalid-transport")
+
+        if importlib.util.find_spec("fastmcp") is not None:
+            from fastmcp import Client
+
+            mock_bq = MagicMock()
+            mock_bq.project = "valid-project-123"
+            mock_bq.query.return_value.result.return_value = []
+
+            async def _exercise_client():
+                async with Client(mcp_main.mcp) as client:
+                    tools = await client.list_tools()
+                    names = sorted(t.name for t in tools)
+                    self.assertEqual(
+                        names,
+                        [
+                            "analyze_cropped_asset",
+                            "analyze_full_frame_context",
+                            "analyze_panorama_perspective",
+                            "get_asset_observations",
+                            "list_assets",
+                        ],
+                    )
+                    with patch.object(mcp_main, "_get_bq_client", return_value=mock_bq):
+                        res = await client.call_tool(
+                            "list_assets",
+                            {"dataset_id": "imagery_insights___us", "limit": 5},
+                        )
+                        self.assertEqual(json.loads(res.content[0].text), [])
+
+            asyncio.run(_exercise_client())
 
 
 if __name__ == "__main__":
