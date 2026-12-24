@@ -1,8 +1,9 @@
-mcp
-google-genai
-google-cloud-bigquery
-google-cloud-storage
-pillow
-numpy
-uvicorn
-fastapi
+fastmcp>=3.4.7,<4.0.0
+google-genai>=2.34.0,<3.0.0
+google-auth>=2.38.0,<3.0.0
+google-cloud-bigquery>=3.42.0,<4.0.0
+google-cloud-storage>=3.13.0,<4.0.0
+pillow>=13.0.0,<14.0.0
+numpy>=2.0.2,<3.0.0
+requests>=2.32.3,<3.0.0
+uvicorn>=0.35.0,<1.0.0
