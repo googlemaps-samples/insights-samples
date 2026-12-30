@@ -24,7 +24,7 @@ dependencies = [
   "google-cloud-storage>=3.13,<4",
   "db-dtypes>=1.7,<2",
   "pandas>=2.2.2,<4",
-  "pyarrow>=18.1,<26",
+  "pyarrow>=18.1,<27",
 ]
 
 [project.optional-dependencies]
